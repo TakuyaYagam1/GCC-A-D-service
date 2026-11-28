@@ -1,8 +1,8 @@
 COMPOSE ?= docker compose
 
-COMPONENTS := backend frontend preview-worker
+COMPONENTS := backend frontend preview
 SELECTED := $(filter $(COMPONENTS),$(MAKECMDGOALS))
-SERVICES := $(if $(SELECTED),$(SELECTED),$(COMPONENTS))
+SERVICES := $(subst preview,preview-worker,$(if $(SELECTED),$(SELECTED),$(COMPONENTS)))
 
 .PHONY: generate up rebuild restart down status logs $(COMPONENTS)
 
@@ -24,10 +24,10 @@ down:
 	$(COMPOSE) down
 
 status:
-	$(COMPOSE) ps $(SELECTED)
+	$(COMPOSE) ps $(subst preview,preview-worker,$(SELECTED))
 
 logs:
-	$(COMPOSE) logs --tail=100 $(SELECTED)
+	$(COMPOSE) logs --tail=100 $(subst preview,preview-worker,$(SELECTED))
 
 $(COMPONENTS):
 	@:

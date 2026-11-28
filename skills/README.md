@@ -44,7 +44,7 @@ Start one component and its dependencies:
 ```sh
 make up backend
 make up frontend
-make up preview-worker
+make up preview
 ```
 
 ## Updates during a round
@@ -60,7 +60,7 @@ Rebuild only changed components:
 ```sh
 make rebuild backend
 make rebuild frontend
-make rebuild preview-worker
+make rebuild preview
 ```
 
 Restart all components or one selected component:
