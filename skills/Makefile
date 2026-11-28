@@ -10,7 +10,7 @@ generate:
 	$(MAKE) -C backend generate
 
 up:
-	$(COMPOSE) up -d --build --wait $(SERVICES)
+	$(COMPOSE) up -d --build --wait $(SELECTED)
 
 rebuild:
 	$(COMPOSE) build $(SERVICES)

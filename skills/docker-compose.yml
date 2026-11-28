@@ -15,8 +15,6 @@ services:
       start_period: 5s
     mem_limit: 512m
     pids_limit: 128
-    networks:
-      - database
     restart: unless-stopped
 
   backend:
@@ -37,7 +35,7 @@ services:
       postgres:
         condition: service_healthy
       preview:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/healthz >/dev/null"]
       interval: 3s
@@ -55,9 +53,6 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
     expose:
       - "8081"
-    networks:
-      - edge
-      - database
     restart: unless-stopped
 
   preview:
@@ -83,7 +78,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
     healthcheck:
-      test: ["CMD", "test", "-d", "/var/lib/skills/portfolio"]
+      test: ["CMD", "test", "-S", "/var/lib/skills/portfolio/preview.sock"]
       interval: 3s
       timeout: 1s
       retries: 20
@@ -120,15 +115,7 @@ services:
     tmpfs:
       - /var/cache/nginx:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101
       - /var/run:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101
-    networks:
-      - edge
     restart: unless-stopped
-
-networks:
-  edge:
-    internal: true
-  database:
-    internal: true
 
 volumes:
   postgres-data:

@@ -17,6 +17,7 @@ The following files define the fixed service contract and do not need to be chan
 - `backend/api/openapi.yml`
 - `backend/codegen/`
 - `backend/db/migrations/`
+- `backend/db/queries/`
 - `backend/internal/bootstrap/wire.go`
 - `backend/go.mod`
 - `backend/go.sum`

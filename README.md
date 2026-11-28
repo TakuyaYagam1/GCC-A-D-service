@@ -22,32 +22,4 @@ make up
 
 Инструкции по эксплуатации находятся в [`skills/README.md`](skills/README.md). Архитектура backend описана в [`skills/backend/README.md`](skills/backend/README.md). Параметры checker находятся в [`checker/README.md`](checker/README.md).
 
-## Флаговые места
-
-| Place | Целевое поле | Цепочка |
-| --- | --- | --- |
-| 1 | `evidence_note` | relabel Merkle claim -> смешивание proof из разных root -> evidence grant |
-| 2 | `holder_message` | TAR link -> подмена `sample.json` -> чтение приватного portfolio-файла через preview worker |
-| 3 | `audit_phrase` | импорт BLS-ключа без PoP -> peer recovery edge -> перенос recovery capsule |
-
-## Размер исходников
-
-Подсчет выполнен по физическим строкам и непустым строкам. Исключены Markdown, `go.sum`, тесты и generated output:
-
-- `skills/backend/internal/adapter/primary/http/api/`
-- `skills/backend/internal/adapter/secondary/postgres/sqlc/`
-- `skills/backend/internal/bootstrap/wire_gen.go`
-
-| Категория | Файлы | Физические строки | Непустые строки |
-| --- | ---: | ---: | ---: |
-| Backend Go | 46 | 7928 | 7289 |
-| Checker Python | 3 | 1888 | 1745 |
-| Frontend HTML, CSS, JavaScript | 4 | 1115 | 1037 |
-| OpenAPI source of truth | 1 | 1266 | 1229 |
-| SQL migrations и queries | 8 | 603 | 522 |
-| Build и runtime configuration | 10 | 430 | 391 |
-| Прикладной код без source of truth | 53 | 10931 | 10071 |
-| Source of truth и configuration | 19 | 2299 | 2142 |
-| Всего без codegen | 72 | 13230 | 12213 |
-
 Автор: [TakuyaYagam1](https://t.me/TakuyaYagam1)
