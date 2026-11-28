@@ -37,3 +37,36 @@ func TestLoadUsesFiveMinuteAccessTTL(t *testing.T) {
 		t.Fatalf("AccessTokenTTL = %s, want 5m", cfg.AccessTokenTTL)
 	}
 }
+
+func TestSessionCookieSecureIsExplicit(t *testing.T) {
+	t.Setenv("POSTGRES_DSN", "postgres://localhost/skills")
+	t.Setenv("PORTFOLIO_ROOT", "/tmp/skills-portfolios")
+	t.Setenv("SESSION_COOKIE_SECURE", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load with default cookie setting: %v", err)
+	}
+	if cfg.SessionCookieSecure {
+		t.Fatal("Secure cookies are enabled without explicit TLS configuration")
+	}
+
+	t.Setenv("SESSION_COOKIE_SECURE", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load with explicit secure-cookie setting: %v", err)
+	}
+	if !cfg.SessionCookieSecure {
+		t.Fatal("explicit secure-cookie setting was ignored")
+	}
+}
+
+func TestSessionCookieSecureRejectsInvalidValue(t *testing.T) {
+	t.Setenv("POSTGRES_DSN", "postgres://localhost/skills")
+	t.Setenv("PORTFOLIO_ROOT", "/tmp/skills-portfolios")
+	t.Setenv("SESSION_COOKIE_SECURE", "enabled")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load accepted a non-boolean cookie security setting")
+	}
+}

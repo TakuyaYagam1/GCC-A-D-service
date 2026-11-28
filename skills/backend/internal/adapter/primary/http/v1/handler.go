@@ -4,25 +4,32 @@ import (
 	"context"
 
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/api"
+	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/middleware"
 )
 
 type Dependencies struct {
-	Security api.SecurityHandler
+	Auth         AuthService
+	Security     api.SecurityHandler
+	CookieSecure bool
 }
 
 type Handler struct {
-	security api.SecurityHandler
+	auth         AuthService
+	security     api.SecurityHandler
+	cookieSecure bool
 }
 
 var _ api.Handler = (*Handler)(nil)
 var _ api.SecurityHandler = (*Handler)(nil)
 
 func NewHandler(dependencies Dependencies) *Handler {
-	handler := &Handler{}
-	if dependencies.Security == nil {
-		handler.security = handler
-	} else {
-		handler.security = dependencies.Security
+	handler := &Handler{
+		auth:         dependencies.Auth,
+		security:     dependencies.Security,
+		cookieSecure: dependencies.CookieSecure,
+	}
+	if handler.security == nil {
+		handler.security = middleware.NewSession(dependencies.Auth)
 	}
 	return handler
 }
@@ -75,8 +82,17 @@ func (h *Handler) GetCredential(context.Context, api.GetCredentialParams) (*api.
 	return nil, errNotImplemented
 }
 
-func (h *Handler) GetCurrentUser(context.Context) (*api.User, error) {
-	return nil, errNotImplemented
+func (h *Handler) GetCurrentUser(ctx context.Context) (*api.User, error) {
+	principal, err := middleware.CurrentPrincipal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := h.auth.User(ctx, principal.UserID)
+	if err != nil {
+		return nil, err
+	}
+	response := apiUser(user)
+	return &response, nil
 }
 
 func (h *Handler) GetHealth(context.Context) (*api.HealthResponse, error) {
@@ -139,14 +155,6 @@ func (h *Handler) ListOrganizations(context.Context, api.ListOrganizationsParams
 	return nil, errNotImplemented
 }
 
-func (h *Handler) LoginUser(context.Context, *api.LoginRequest) (*api.SessionResponseHeaders, error) {
-	return nil, errNotImplemented
-}
-
-func (h *Handler) LogoutUser(context.Context) (*api.LogoutUserNoContent, error) {
-	return nil, errNotImplemented
-}
-
 func (h *Handler) PreviewPortfolioPackage(context.Context, api.PreviewPortfolioPackageParams) (*api.PortfolioPreview, error) {
 	return nil, errNotImplemented
 }
@@ -167,22 +175,14 @@ func (h *Handler) RecoverVaultRecord(context.Context, *api.RecoverVaultRecordReq
 	return nil, errNotImplemented
 }
 
-func (h *Handler) RefreshSession(context.Context) (*api.SessionResponseHeaders, error) {
-	return nil, errNotImplemented
-}
-
-func (h *Handler) RegisterUser(context.Context, *api.RegisterUserRequest) (*api.User, error) {
-	return nil, errNotImplemented
-}
-
 func (h *Handler) UpdateMemberRole(context.Context, *api.UpdateMemberRoleRequest, api.UpdateMemberRoleParams) (*api.Member, error) {
 	return nil, errNotImplemented
 }
 
-func (h *Handler) HandleAccessToken(ctx context.Context, _ api.OperationName, _ api.AccessToken) (context.Context, error) {
-	return nil, errUnauthorized
+func (h *Handler) HandleAccessToken(ctx context.Context, operation api.OperationName, token api.AccessToken) (context.Context, error) {
+	return h.security.HandleAccessToken(ctx, operation, token)
 }
 
-func (h *Handler) HandleRefreshCookie(ctx context.Context, _ api.OperationName, _ api.RefreshCookie) (context.Context, error) {
-	return nil, errUnauthorized
+func (h *Handler) HandleRefreshCookie(ctx context.Context, operation api.OperationName, cookie api.RefreshCookie) (context.Context, error) {
+	return h.security.HandleRefreshCookie(ctx, operation, cookie)
 }

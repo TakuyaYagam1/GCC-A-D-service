@@ -35,15 +35,15 @@ func TestRouterHealthIncludesRequestID(t *testing.T) {
 
 func TestRouterErrorsUseCentralEnvelopeAndRequestID(t *testing.T) {
 	handler := NewRouter(NewHandler(Dependencies{}))
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(`{"username":"holder","password":"correct horse battery staple"}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Request-ID", "bad request id")
 	response := httptest.NewRecorder()
 
 	handler.ServeHTTP(response, request)
 
-	if response.Code != http.StatusNotImplemented {
-		t.Fatalf("registration status = %d, want %d", response.Code, http.StatusNotImplemented)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("registration status = %d, want %d", response.Code, http.StatusBadRequest)
 	}
 	requestID := response.Header().Get("X-Request-ID")
 	if requestID == "" || requestID == "bad request id" || strings.ContainsAny(requestID, " \t\r\n") {
@@ -57,8 +57,8 @@ func TestRouterErrorsUseCentralEnvelopeAndRequestID(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
 		t.Fatalf("decode error response: %v", err)
 	}
-	if envelope.Code != "not_implemented" || envelope.Message == "" {
-		t.Fatalf("error envelope = %#v, want not_implemented code and message", envelope)
+	if envelope.Code != "bad_request" || envelope.Message == "" {
+		t.Fatalf("error envelope = %#v, want bad_request code and message", envelope)
 	}
 	if envelope.RequestID != requestID {
 		t.Fatalf("error request_id = %q, X-Request-ID = %q", envelope.RequestID, requestID)

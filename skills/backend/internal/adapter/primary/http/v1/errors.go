@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/api"
+	"github.com/TakuyaYagam1/skills/internal/domain"
 	"github.com/ogen-go/ogen/ogenerrors"
 )
 
@@ -44,11 +45,27 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		status = http.StatusNotImplemented
 		code = "not_implemented"
 		message = "operation is not implemented"
-	case errors.Is(err, errUnauthorized), errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied):
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		status = http.StatusUnauthorized
+		code = "invalid_credentials"
+		message = "invalid username or password"
+	case errors.Is(err, domain.ErrInvalidAccessToken), errors.Is(err, errUnauthorized), errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied):
 		status = http.StatusUnauthorized
 		code = "unauthorized"
 		message = "authentication required"
-	case errors.Is(err, errNotFound):
+	case errors.Is(err, domain.ErrInvalidRefreshToken), errors.Is(err, domain.ErrSessionNotFound), errors.Is(err, domain.ErrSessionExpired), errors.Is(err, domain.ErrSessionRevoked):
+		status = http.StatusUnauthorized
+		code = "invalid_session"
+		message = "session is no longer valid"
+	case errors.Is(err, domain.ErrInvalidUsername), errors.Is(err, domain.ErrInvalidPassword):
+		status = http.StatusBadRequest
+		code = "validation_error"
+		message = "request validation failed"
+	case errors.Is(err, domain.ErrUsernameConflict), errors.Is(err, domain.ErrSessionConflict):
+		status = http.StatusConflict
+		code = "conflict"
+		message = "request conflicts with existing state"
+	case errors.Is(err, domain.ErrUserNotFound), errors.Is(err, errNotFound):
 		status = http.StatusNotFound
 		code = "not_found"
 		message = "resource not found"

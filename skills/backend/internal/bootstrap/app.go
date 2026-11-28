@@ -14,15 +14,26 @@ import (
 type App struct {
 	server          *http.Server
 	pool            *pgxpool.Pool
+	initialize      func(context.Context) error
 	shutdownTimeout time.Duration
 }
 
-func NewApp(cfg config.Config, handler http.Handler) (*App, error) {
+func NewPool(cfg config.Config) (*pgxpool.Pool, error) {
 	pool, err := pgxpool.New(context.Background(), cfg.PostgresDSN)
 	if err != nil {
 		return nil, fmt.Errorf("configure PostgreSQL pool: %w", err)
 	}
+	return pool, nil
+}
 
+func NewApp(cfg config.Config, pool *pgxpool.Pool, handler http.Handler, initialize func(context.Context) error) (*App, error) {
+	if pool == nil {
+		return nil, errors.New("PostgreSQL pool is required")
+	}
+	if handler == nil || initialize == nil {
+		pool.Close()
+		return nil, errors.New("HTTP handler and initializer are required")
+	}
 	return &App{
 		server: &http.Server{
 			Addr:              cfg.HTTPAddr,
@@ -33,12 +44,19 @@ func NewApp(cfg config.Config, handler http.Handler) (*App, error) {
 			IdleTimeout:       60 * time.Second,
 		},
 		pool:            pool,
+		initialize:      initialize,
 		shutdownTimeout: cfg.ShutdownTimeout,
 	}, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
 	defer a.pool.Close()
+
+	initializeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := a.initialize(initializeCtx); err != nil {
+		return fmt.Errorf("initialize application: %w", err)
+	}
 
 	serveResult := make(chan error, 1)
 	go func() {
