@@ -1,25 +1,23 @@
-# Skills - A/D сервис
+# Skills - A/D service for GCC World
 
-Skills - международный реестр квалификаций. Учебные центры выпускают цифровые сертификаты, владельцы собирают портфолио, организации подтверждают доверительные связи, а закрытые данные можно восстановить через федерацию организаций.
+## International qualifications registry
 
-## Состав проекта
+Skills stores digital diplomas, certificates, and professional licenses.
+Training centers issue qualifications, holders build portfolios,
+organizations establish federated trust, and private records are restored
+through signed recovery capsules.
 
-- [`skills/`](skills/) - уязвимый сервис
-- [`checker/`](checker/) - PFR checker для трех типов флагов
-- [`skills/backend/`](skills/backend/) - Go backend, PostgreSQL и preview worker
-- [`skills/frontend/`](skills/frontend/) - статические HTML, CSS и JavaScript
+## Project structure
 
-Исправленной версии, эксплойтов и writeup в репозитории нет.
+- [`skills/`](skills/) - vulnerable service
+- [`checker/`](checker/) - PFR checker for three flag places
 
-## Запуск
+## Vulnerabilities
 
-```sh
-cd skills
-make up
-```
+| ID | Chain | Target field |
+| --- | --- | --- |
+| V1 | Credential relabeling and cross-root Merkle disclosure proof confusion | `evidence_note` |
+| V2 | TAR symlink traversal through the isolated preview service | `holder_message` |
+| V3 | BLS rogue-key federation edge forgery and transferable recovery capsule | `audit_phrase` |
 
-После запуска frontend доступен на `http://127.0.0.1:8081`. Backend также слушает `8081` внутри compose-сети, но напрямую не публикуется.
-
-Инструкции по эксплуатации находятся в [`skills/README.md`](skills/README.md). Архитектура backend описана в [`skills/backend/README.md`](skills/backend/README.md). Параметры checker находятся в [`checker/README.md`](checker/README.md).
-
-Автор: [TakuyaYagam1](https://t.me/TakuyaYagam1)
+Author: [TakuyaYagam1](https://t.me/TakuyaYagam1)

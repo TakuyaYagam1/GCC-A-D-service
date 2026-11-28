@@ -81,14 +81,16 @@
               <button type="submit">Create invitation</button>
             </form>
             <pre id="invite-output" class="result" hidden></pre>
-            <form id="invite-accept-form" class="form-grid">
+            <form id="invite-accept-form" class="form-stack">
               <label>Invitation token
                 <input name="token" minlength="32" maxlength="256" autocomplete="off" required>
               </label>
-              <button type="submit">Accept invitation</button>
+              <div class="paired-actions">
+                <button type="submit">Accept invitation</button>
+                <button id="members-load" class="secondary" type="button">List members</button>
+              </div>
             </form>
             <pre id="invite-accept-output" class="result" hidden></pre>
-            <div class="button-row"><button id="members-load" class="secondary" type="button">List members</button></div>
             <pre id="members-output" class="result" hidden></pre>
             <form id="member-role-form" class="form-grid">
               <label>Member user ID
