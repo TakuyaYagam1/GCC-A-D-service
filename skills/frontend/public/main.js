@@ -1,10 +1,29 @@
 import { clearSession, getAccessToken, refreshSession, request, saveSession } from "/api.js";
 
+const schemaStorageKey = "skills.schemas";
+const capsuleStorageKey = "skills.capsules";
+
+function storedItems(key) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeItems(key, items) {
+  sessionStorage.setItem(key, JSON.stringify(items));
+}
+
 const state = {
   organizations: [],
   selectedOrganization: sessionStorage.getItem("skills.organization") || "",
   nextOrganizationCursor: "",
   view: sessionStorage.getItem("skills.view") || "organizations",
+  schemas: storedItems(schemaStorageKey),
+  proofs: [],
+  capsules: storedItems(capsuleStorageKey),
 };
 
 const element = (id) => document.getElementById(id);
@@ -17,19 +36,32 @@ function setNotice(message = "", error = false) {
   notice.classList.toggle("error", error);
 }
 
-function showOutput(id, value) {
-  const output = element(id);
-  output.textContent = JSON.stringify(value, null, 2);
-  output.hidden = false;
+function outputName(value) {
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function readJSON(form, name, description) {
-  const source = field(form, name);
-  try {
-    return JSON.parse(source);
-  } catch {
-    throw new Error(`${description} must be valid JSON.`);
+function outputLines(value, prefix = "", lines = []) {
+  if (Array.isArray(value)) {
+    if (!value.length) lines.push(`${prefix || "Items"}: None`);
+    value.forEach((item, index) => outputLines(item, `${prefix || "Item"} ${index + 1}`, lines));
+    return lines;
   }
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      outputLines(item, prefix ? `${prefix} · ${outputName(key)}` : outputName(key), lines);
+    }
+    return lines;
+  }
+  lines.push(`${prefix || "Value"}: ${value ?? "None"}`);
+  return lines;
+}
+
+function showOutput(id, value) {
+  const output = element(id);
+  output.textContent = outputLines(value).join("\n");
+  output.hidden = false;
 }
 
 function organizationId() {
@@ -40,6 +72,235 @@ function organizationId() {
 
 function pathId(value) {
   return encodeURIComponent(value);
+}
+
+function makeOption(value, text, selected = false) {
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = text;
+  option.selected = selected;
+  return option;
+}
+
+const claimTemplate = [
+  { name: "qualification", value_type: "string", visibility: "public" },
+  { name: "status", value_type: "string", visibility: "public" },
+  { name: "subject_kind", value_type: "string", visibility: "public" },
+  { name: "subject_id", value_type: "string", visibility: "private" },
+  { name: "evidence_policy", value_type: "string", visibility: "private" },
+  { name: "evidence_note", value_type: "string", visibility: "private" },
+];
+
+function addClaimRow(claim) {
+  const row = document.createElement("div");
+  row.className = "claim-row";
+  row.dataset.claimName = claim.name;
+
+  const nameLabel = document.createElement("label");
+  nameLabel.textContent = "Claim";
+  const name = document.createElement("input");
+  name.value = outputName(claim.name);
+  name.disabled = true;
+  nameLabel.append(name);
+
+  const typeLabel = document.createElement("label");
+  typeLabel.textContent = "Value type";
+  const type = document.createElement("select");
+  type.dataset.claimType = "";
+  type.append(
+    makeOption("string", "Text", claim.value_type === "string"),
+    makeOption("integer", "Number", claim.value_type === "integer"),
+    makeOption("boolean", "Yes or no", claim.value_type === "boolean"),
+  );
+  type.disabled = claim.name !== "status" && claim.name !== "subject_kind";
+  typeLabel.append(type);
+
+  const visibilityLabel = document.createElement("label");
+  visibilityLabel.textContent = "Visibility";
+  const visibility = document.createElement("select");
+  visibility.dataset.claimVisibility = "";
+  visibility.append(
+    makeOption("public", "Public", claim.visibility === "public"),
+    makeOption("private", "Private", claim.visibility === "private"),
+  );
+  visibility.disabled = true;
+  visibilityLabel.append(visibility);
+
+  row.append(nameLabel, typeLabel, visibilityLabel);
+  element("claim-rows").append(row);
+}
+
+function claimDefinitions() {
+  return Array.from(element("claim-rows").querySelectorAll(".claim-row"), (row) => ({
+    name: row.dataset.claimName,
+    value_type: row.querySelector("[data-claim-type]").value,
+    visibility: row.querySelector("[data-claim-visibility]").value,
+  }));
+}
+
+function schemaById(id) {
+  return state.schemas.find((schema) => schema.id === id);
+}
+
+function renderSchemaOptions(selected = "") {
+  for (const id of ["credential-schema-id", "vault-schema-id"]) {
+    const select = element(id);
+    select.replaceChildren(makeOption("", "Select qualification"));
+    for (const schema of state.schemas) {
+      select.append(makeOption(schema.id, schema.name, schema.id === selected));
+    }
+    if (selected && schemaById(selected)) select.value = selected;
+  }
+}
+
+function makeClaimValueControl(claim) {
+  if (claim.value_type === "boolean") {
+    const select = document.createElement("select");
+    select.append(makeOption("true", "Yes"), makeOption("false", "No"));
+    return select;
+  }
+  const presets = {
+    status: [["active", "Active"], ["verified", "Verified"], ["suspended", "Suspended"]],
+    subject_kind: [["person", "Person"], ["organization", "Organization"]],
+    evidence_policy: [["holder", "Holder access"]],
+  };
+  if (claim.value_type === "string" && presets[claim.name]) {
+    const select = document.createElement("select");
+    for (const [value, label] of presets[claim.name]) select.append(makeOption(value, label));
+    return select;
+  }
+  const input = document.createElement("input");
+  input.type = claim.value_type === "integer" ? "number" : "text";
+  if (claim.value_type === "integer") input.step = "1";
+  input.maxLength = claim.value_type === "integer" ? 128 : 4096;
+  return input;
+}
+
+function renderCredentialClaims(schema) {
+  const container = element("credential-claim-fields");
+  container.replaceChildren();
+  container.dataset.schemaId = schema.id;
+  for (const claim of schema.claims) {
+    if (claim.name === "qualification" || claim.name === "subject_id") continue;
+    const label = document.createElement("label");
+    label.textContent = `${outputName(claim.name)} · ${outputName(claim.visibility)}`;
+    const control = makeClaimValueControl(claim);
+    control.dataset.claimValue = claim.name;
+    control.required = true;
+    label.append(control);
+    container.append(label);
+  }
+}
+
+function claimValues() {
+  const controls = Array.from(element("credential-claim-fields").querySelectorAll("[data-claim-value]"));
+  if (!controls.length) throw new Error("Choose a qualification first.");
+  const values = {};
+  for (const control of controls) {
+    const value = control.value.trim();
+    if (!value) throw new Error(`Enter ${outputName(control.dataset.claimValue)}.`);
+    values[control.dataset.claimValue] = value;
+  }
+  return values;
+}
+
+function renderProofClaims(schema) {
+  const select = element("proof-claim-name");
+  select.replaceChildren(makeOption("", "Select claim"));
+  for (const claim of schema.claims) {
+    select.append(makeOption(claim.name, `${outputName(claim.name)} · ${outputName(claim.visibility)}`));
+  }
+  if (schema.claims.length) select.value = schema.claims[0].name;
+}
+
+async function ensureSchema(id) {
+  const existing = schemaById(id);
+  if (existing) return existing;
+  const schema = await request(`/api/v1/qualification-schemas/${pathId(id)}`, { auth: false });
+  setRecentSchema(schema);
+  return schema;
+}
+
+async function loadCredentialSchema(credentialId) {
+  const credential = await request(`/api/v1/credentials/${pathId(credentialId)}`, { auth: false });
+  const schema = await ensureSchema(credential.schema_id);
+  renderProofClaims(schema);
+  return credential;
+}
+
+function proofKey(proof) {
+  return `${proof.credential_id}:${proof.claim_name}:${proof.index}:${proof.root}`;
+}
+
+function renderProofSelection() {
+  const container = element("proof-selection");
+  container.replaceChildren();
+  if (!state.proofs.length) {
+    const empty = document.createElement("p");
+    empty.className = "help";
+    empty.textContent = "Generate a proof to add it here.";
+    container.append(empty);
+    return;
+  }
+  for (const proof of state.proofs) {
+    const label = document.createElement("label");
+    label.className = "selection-item";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = proofKey(proof);
+    input.checked = true;
+    const text = document.createElement("span");
+    text.textContent = `${outputName(proof.claim_name)} · ${proof.value}`;
+    label.append(input, text);
+    container.append(label);
+  }
+}
+
+function addProof(proof) {
+  const key = proofKey(proof);
+  state.proofs = [proof, ...state.proofs.filter((item) => proofKey(item) !== key)].slice(0, 16);
+  renderProofSelection();
+}
+
+function selectedProofs() {
+  const selected = new Set(
+    Array.from(element("proof-selection").querySelectorAll('input[type="checkbox"]:checked'), (input) => input.value),
+  );
+  return state.proofs.filter((proof) => selected.has(proofKey(proof)));
+}
+
+async function disclosureProofs(credentialId) {
+  const proofs = selectedProofs().filter((proof) => proof.credential_id === credentialId);
+  for (const claimName of ["evidence_policy", "subject_id"]) {
+    if (proofs.some((proof) => proof.claim_name === claimName)) continue;
+    const response = await request(
+      `/api/v1/credentials/${pathId(credentialId)}/proofs/holder/${claimName}`,
+    );
+    addProof(response.proof);
+    proofs.push(response.proof);
+  }
+  return proofs;
+}
+
+function capsuleKey(capsule) {
+  return capsule.signature;
+}
+
+function renderCapsules(selected = "") {
+  const select = element("recover-capsule");
+  select.replaceChildren(makeOption("", "Select recovery capsule"));
+  for (const capsule of state.capsules) {
+    const label = `${capsule.record_id.slice(0, 8)} · delegate ${capsule.delegate_organization_id.slice(0, 8)}`;
+    select.append(makeOption(capsuleKey(capsule), label, capsuleKey(capsule) === selected));
+  }
+  if (selected) select.value = selected;
+}
+
+function addCapsule(capsule) {
+  const key = capsuleKey(capsule);
+  state.capsules = [capsule, ...state.capsules.filter((item) => capsuleKey(item) !== key)].slice(0, 32);
+  storeItems(capsuleStorageKey, state.capsules);
+  renderCapsules(key);
 }
 
 const views = new Set(["organizations", "qualifications", "credentials", "portfolios", "federation", "recovery"]);
@@ -150,9 +411,12 @@ async function loadOrganizations(preferred = state.selectedOrganization, cursor 
 
 function setRecentSchema(schema) {
   if (!schema?.id) return;
-  for (const id of ["schema-id-read", "credential-schema-id", "vault-schema-id"]) {
-    element(id).value = schema.id;
-  }
+  state.schemas = [schema, ...state.schemas.filter((item) => item.id !== schema.id)].slice(0, 32);
+  storeItems(schemaStorageKey, state.schemas);
+  element("schema-id-read").value = schema.id;
+  renderSchemaOptions(schema.id);
+  renderCredentialClaims(schema);
+  renderProofClaims(schema);
 }
 
 async function enterWorkspace() {
@@ -163,6 +427,32 @@ async function enterWorkspace() {
 
 const authForm = element("auth-form");
 let authMode = "login";
+
+for (const claim of claimTemplate) addClaimRow(claim);
+renderSchemaOptions();
+renderProofSelection();
+renderCapsules();
+
+element("credential-schema-id").addEventListener("change", (event) => {
+  const schema = schemaById(event.target.value);
+  if (schema) renderCredentialClaims(schema);
+});
+
+element("proof-credential-id").addEventListener("change", async (event) => {
+  const credentialId = event.target.value.trim();
+  if (!credentialId) return;
+  try {
+    setNotice();
+    await loadCredentialSchema(credentialId);
+  } catch (error) {
+    setNotice(error.message || "The credential could not be loaded.", true);
+  }
+});
+
+element("recover-capsule").addEventListener("change", (event) => {
+  const capsule = state.capsules.find((item) => capsuleKey(item) === event.target.value);
+  if (capsule) element("recover-record-id").value = capsule.record_id;
+});
 
 for (const button of document.querySelectorAll("[data-view-target]")) {
   button.addEventListener("click", () => showView(button.dataset.viewTarget));
@@ -294,7 +584,7 @@ bindForm("member-role-form", async (form) => {
 bindForm("schema-create-form", async (form) => {
   const schema = await request(`/api/v1/organizations/${pathId(organizationId())}/qualification-schemas`, {
     method: "POST",
-    body: { name: field(form, "name"), claims: readJSON(form, "claims", "Claims") },
+    body: { name: field(form, "name"), claims: claimDefinitions() },
   });
   setRecentSchema(schema);
   showOutput("schema-output", schema);
@@ -307,23 +597,35 @@ bindForm("schema-read-form", async (form) => {
 });
 
 bindForm("credential-create-form", async (form) => {
+  const schemaId = field(form, "schema_id");
+  const schema = await ensureSchema(schemaId);
+  if (element("credential-claim-fields").dataset.schemaId !== schemaId) {
+    renderCredentialClaims(schema);
+    throw new Error("Complete the qualification fields.");
+  }
   const credential = await request(`/api/v1/organizations/${pathId(organizationId())}/credentials`, {
     method: "POST",
     body: {
-      schema_id: field(form, "schema_id"),
+      schema_id: schemaId,
       holder_id: field(form, "holder_id"),
-      claims: readJSON(form, "claims", "Claim values"),
+      claims: claimValues(),
     },
   });
   element("credential-id-read").value = credential.id;
   element("proof-credential-id").value = credential.id;
   element("grant-credential-id").value = credential.id;
   element("evidence-credential-id").value = credential.id;
+  renderProofClaims(schema);
   showOutput("credential-output", credential);
 });
 
 bindForm("credential-read-form", async (form) => {
-  const credential = await request(`/api/v1/credentials/${pathId(field(form, "credential_id"))}`, { auth: false });
+  const credentialId = field(form, "credential_id");
+  const credential = await request(`/api/v1/credentials/${pathId(credentialId)}`, { auth: false });
+  element("proof-credential-id").value = credential.id;
+  element("grant-credential-id").value = credential.id;
+  await ensureSchema(credential.schema_id);
+  renderProofClaims(schemaById(credential.schema_id));
   showOutput("credential-read-output", credential);
 });
 
@@ -331,18 +633,19 @@ bindForm("proof-form", async (form) => {
   const type = field(form, "proof_type");
   const credentialId = pathId(field(form, "credential_id"));
   const claimName = pathId(field(form, "claim_name"));
-  const proof = await request(
+  const response = await request(
     `/api/v1/credentials/${credentialId}/proofs/${type}/${claimName}`,
     { auth: type === "holder" },
   );
-  showOutput("proof-output", proof);
+  addProof(response.proof);
+  showOutput("proof-output", response);
 });
 
 bindForm("grant-form", async (form) => {
   const credentialId = field(form, "credential_id");
   const grant = await request(`/api/v1/credentials/${pathId(credentialId)}/evidence-grants`, {
     method: "POST",
-    body: { proofs: readJSON(form, "proofs", "Disclosure proofs") },
+    body: { proofs: await disclosureProofs(credentialId) },
   });
   element("evidence-credential-id").value = credentialId;
   element("evidence-grant-token").value = grant.token;
@@ -483,14 +786,17 @@ bindForm("capsule-form", async (form) => {
     method: "POST",
     body: { delegate_organization_id: field(form, "delegate_organization_id") },
   });
-  element("recover-capsule").value = JSON.stringify(capsule, null, 2);
+  addCapsule(capsule);
+  element("recover-record-id").value = capsule.record_id;
   showOutput("capsule-output", capsule);
 });
 
 bindForm("recover-form", async (form) => {
+  const capsule = state.capsules.find((item) => capsuleKey(item) === field(form, "capsule"));
+  if (!capsule) throw new Error("Select a recovery capsule.");
   const recovered = await request(`/api/v1/vault-records/${pathId(field(form, "record_id"))}/recover`, {
     method: "POST",
-    body: { capsule: readJSON(form, "capsule", "Recovery capsule") },
+    body: { capsule },
   });
   showOutput("recover-output", recovered);
 });

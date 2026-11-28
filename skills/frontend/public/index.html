@@ -111,10 +111,12 @@
               <label>Name
                 <input name="name" maxlength="128" required>
               </label>
-              <label>Claims JSON
-                <textarea name="claims" spellcheck="false" placeholder='[{"name":"level","value_type":"string","visibility":"public"}]' required></textarea>
-              </label>
-              <p class="help">Each claim has name, value_type (string, integer, boolean), and visibility (public or private).</p>
+              <div class="field-builder">
+                <div class="field-builder-head">
+                  <span>Claim structure</span>
+                </div>
+                <div id="claim-rows" class="claim-rows"></div>
+              </div>
               <button type="submit">Create schema</button>
             </form>
             <pre id="schema-output" class="result" hidden></pre>
@@ -132,16 +134,21 @@
             <form id="credential-create-form" class="form-stack">
               <h3>Issue credential</h3>
               <div class="form-grid">
-                <label>Schema ID
-                  <input id="credential-schema-id" name="schema_id" autocomplete="off" required>
+                <label>Qualification
+                  <select id="credential-schema-id" name="schema_id" required>
+                    <option value="">Select qualification</option>
+                  </select>
                 </label>
                 <label>Holder user ID
                   <input name="holder_id" autocomplete="off" required>
                 </label>
               </div>
-              <label>Claim values JSON
-                <textarea name="claims" spellcheck="false" placeholder='{"level":"advanced"}' required></textarea>
-              </label>
+              <div class="field-builder">
+                <span class="field-label">Claim values</span>
+                <div id="credential-claim-fields" class="claim-value-fields">
+                  <p class="help">Choose a qualification to load its fields.</p>
+                </div>
+              </div>
               <button type="submit">Issue credential</button>
             </form>
             <pre id="credential-output" class="result" hidden></pre>
@@ -156,8 +163,10 @@
               <label>Credential ID
                 <input id="proof-credential-id" name="credential_id" autocomplete="off" required>
               </label>
-              <label>Claim name
-                <input name="claim_name" pattern="[a-z][a-z0-9_]*" maxlength="64" required>
+              <label>Claim
+                <select id="proof-claim-name" name="claim_name" required>
+                  <option value="">Select claim</option>
+                </select>
               </label>
               <label>Proof
                 <select name="proof_type"><option value="public">Public claim</option><option value="holder">Holder-only claim</option></select>
@@ -170,9 +179,12 @@
               <label>Credential ID
                 <input id="grant-credential-id" name="credential_id" autocomplete="off" required>
               </label>
-              <label>Disclosure proofs JSON
-                <textarea name="proofs" spellcheck="false" placeholder='[{"credential_id":"...","claim_name":"...","value":"...","value_type":"string","index":0,"root":"...","siblings":[],"signature":"..."}]' required></textarea>
-              </label>
+              <div class="field-builder">
+                <span class="field-label">Generated proofs</span>
+                <div id="proof-selection" class="selection-list">
+                  <p class="help">Generate a proof to add it here.</p>
+                </div>
+              </div>
               <button type="submit">Exchange proof bundle</button>
             </form>
             <pre id="grant-output" class="result" hidden></pre>
@@ -297,8 +309,10 @@
             <div class="panel-head"><h2>Recovery vault</h2><span>RECORDS</span></div>
             <form id="vault-create-form" class="form-stack">
               <h3>Create vault record</h3>
-              <label>Qualification schema ID
-                <input id="vault-schema-id" name="schema_id" autocomplete="off" required>
+              <label>Qualification
+                <select id="vault-schema-id" name="schema_id" required>
+                  <option value="">Select qualification</option>
+                </select>
               </label>
               <label>Private audit phrase
                 <input name="audit_phrase" type="password" minlength="1" maxlength="4096" autocomplete="off" required>
@@ -328,8 +342,10 @@
               <label>Record ID
                 <input id="recover-record-id" name="record_id" autocomplete="off" required>
               </label>
-              <label>Recovery capsule JSON
-                <textarea id="recover-capsule" name="capsule" spellcheck="false" required></textarea>
+              <label>Recovery capsule
+                <select id="recover-capsule" name="capsule" required>
+                  <option value="">Create a capsule first</option>
+                </select>
               </label>
               <button type="submit">Recover record</button>
             </form>

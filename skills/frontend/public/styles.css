@@ -71,7 +71,12 @@ p { line-height: 1.55; }
 .form-stack { display: grid; gap: 14px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
 .form-grid > label:only-of-type, .form-grid > label:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
-.form-grid > button { grid-column: 1 / -1; width: 100%; }
+.form-grid > button, .form-stack > button, .org-create > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: auto;
+  min-width: 180px;
+}
 label { display: grid; gap: 6px; min-width: 0; color: #465653; font-size: 11px; font-weight: 750; }
 input, select, textarea {
   width: 100%;
@@ -86,6 +91,7 @@ input, select, textarea {
 textarea { min-height: 96px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; line-height: 1.5; }
 input:focus, select:focus, textarea:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px rgba(33, 140, 126, .1); }
 input[type="file"] { padding: 7px; }
+input:disabled, select:disabled { background: #eef2f0; color: #465653; opacity: 1; }
 button {
   min-height: 38px;
   padding: 0 13px;
@@ -106,6 +112,7 @@ button.quiet { min-height: 32px; border-color: rgba(245, 241, 229, .3); backgrou
 button.quiet:hover { border-color: var(--gold); background: transparent; }
 button.full { width: 100%; }
 .panel button { min-height: 39px; }
+button.compact { min-width: 96px; padding: 0 10px; }
 
 .organization-context {
   display: grid;
@@ -118,15 +125,23 @@ button.full { width: 100%; }
 }
 .organization-context label { grid-column: 1 / -1; }
 .org-create { display: grid; gap: 8px; margin-top: 12px; }
-.org-create button { width: 100%; }
+.org-create button { width: auto; }
 .org-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .org-tools > .panel { padding: 18px; }
 .org-tools form { margin-top: 12px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.button-row > button, .button-row > form { flex: 1 1 180px; }
-.button-row > form > button { width: 100%; }
+.button-row > button, .button-row > form { flex: 0 0 auto; }
+.button-row > button, .button-row > form > button { min-width: 180px; }
 .organization-context .button-row { display: grid; grid-template-columns: 1fr; }
 .organization-context .button-row > button { width: 100%; }
+.field-builder { display: grid; gap: 10px; padding: 12px; border: 1px solid #e0e8e5; background: #f8faf9; }
+.field-builder-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field-builder-head span, .field-label { color: #465653; font-size: 11px; font-weight: 750; }
+.claim-rows, .claim-value-fields, .selection-list { display: grid; gap: 10px; }
+.claim-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(120px, 1fr) minmax(120px, 1fr); align-items: end; gap: 10px; }
+.claim-value-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.selection-item { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); background: #fff; }
+.selection-item input { width: 16px; min-height: 16px; margin: 0; }
 .view-stage { display: block; width: min(960px, 100%); margin: 0 auto; }
 .domain-panel { display: grid; gap: 15px; }
 .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 11px; border-bottom: 1px solid var(--line); }
@@ -164,9 +179,11 @@ button.full { width: 100%; }
   main { width: min(100% - 22px, 600px); margin-top: 14px; }
   .panel { padding: 16px; }
   .org-tools { grid-template-columns: 1fr; }
-  .form-grid { grid-template-columns: 1fr; }
+  .form-grid, .claim-row, .claim-value-fields { grid-template-columns: 1fr; }
+  .form-grid > button, .form-stack > button, .org-create > button { justify-self: stretch; width: 100%; }
+  .button-row > button, .button-row > form { flex-basis: 100%; }
+  .button-row > form > button { width: 100%; }
   .organization-context { grid-template-columns: 1fr; }
   .organization-context label { grid-column: auto; }
-  .org-create { align-items: stretch; flex-direction: column; }
   .auth-panel { margin: 5vh auto; padding: 22px; }
 }
