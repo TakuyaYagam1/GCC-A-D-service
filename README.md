@@ -15,7 +15,7 @@ Skills - международный реестр квалификаций. Уч�
 
 ```sh
 cd skills
-make prepare
+make up
 ```
 
 После запуска frontend доступен на `http://127.0.0.1:8081`. Backend также слушает `8081` внутри compose-сети, но напрямую не публикуется.
@@ -45,9 +45,9 @@ make prepare
 | Frontend HTML, CSS, JavaScript | 4 | 1115 | 1037 |
 | OpenAPI source of truth | 1 | 1266 | 1229 |
 | SQL migrations и queries | 8 | 603 | 522 |
-| Build и runtime configuration | 10 | 457 | 410 |
+| Build и runtime configuration | 10 | 430 | 391 |
 | Прикладной код без source of truth | 53 | 10931 | 10071 |
-| Source of truth и configuration | 19 | 2326 | 2161 |
-| Всего без codegen | 72 | 13257 | 12232 |
+| Source of truth и configuration | 19 | 2299 | 2142 |
+| Всего без codegen | 72 | 13230 | 12213 |
 
 Автор: [TakuyaYagam1](https://t.me/TakuyaYagam1)

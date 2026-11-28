@@ -31,33 +31,52 @@ Generated output must not be edited manually:
 - `backend/internal/adapter/secondary/postgres/sqlc/`
 - `backend/internal/bootstrap/wire_gen.go`
 
-## First start
+## Start
+
+Start all components:
 
 ```sh
-make prepare
+make up
+```
+
+Start one component and its dependencies:
+
+```sh
+make up backend
+make up frontend
+make up preview-worker
 ```
 
 ## Updates during a round
 
-Rebuild only the changed component:
-
-```sh
-make backend
-make frontend
-make preview-worker
-```
-
 Rebuild all components:
 
 ```sh
-make prepare
+make rebuild
+```
+
+Rebuild only changed components:
+
+```sh
+make rebuild backend
+make rebuild frontend
+make rebuild preview-worker
+```
+
+Restart all components or one selected component:
+
+```sh
+make restart
+make restart backend
 ```
 
 ## Diagnostics
 
 ```sh
 make status
+make status backend
 make logs
+make logs backend
 ```
 
 Stop the service:
