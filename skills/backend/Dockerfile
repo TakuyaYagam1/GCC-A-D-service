@@ -23,7 +23,7 @@ USER 10001:10001
 EXPOSE 8081
 ENTRYPOINT ["/usr/local/bin/skills"]
 
-FROM runtime AS preview-worker
+FROM runtime AS preview
 COPY --from=build /out/skills /usr/local/bin/skills
 USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/skills", "preview-worker"]
