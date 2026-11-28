@@ -12,7 +12,7 @@ Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Fronte
 
 ## Source of truth
 
-The following files define the fixed service contract and do not need to be changed:
+The following files define the fixed service contract and do not need to be changed (source of truth):
 
 - `backend/api/openapi.yml`
 - `backend/codegen/`
@@ -49,13 +49,13 @@ make up preview
 
 ## Updates during a round
 
-Rebuild all components:
+Rebuild and up all components:
 
 ```sh
 make rebuild
 ```
 
-Rebuild only changed components:
+Rebuild and up only changed components:
 
 ```sh
 make rebuild backend
@@ -84,3 +84,5 @@ Stop the service:
 ```sh
 make down
 ```
+
+You can use `docker` or `docker compose` directly, but the `Makefile` saves you from typing out the full commands every time
