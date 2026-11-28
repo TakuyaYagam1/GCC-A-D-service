@@ -17,7 +17,7 @@ type App struct {
 	shutdownTimeout time.Duration
 }
 
-func NewApp(cfg config.Config) (*App, error) {
+func NewApp(cfg config.Config, handler http.Handler) (*App, error) {
 	pool, err := pgxpool.New(context.Background(), cfg.PostgresDSN)
 	if err != nil {
 		return nil, fmt.Errorf("configure PostgreSQL pool: %w", err)
@@ -26,7 +26,7 @@ func NewApp(cfg config.Config) (*App, error) {
 	return &App{
 		server: &http.Server{
 			Addr:              cfg.HTTPAddr,
-			Handler:           http.NotFoundHandler(),
+			Handler:           handler,
 			ReadHeaderTimeout: 2 * time.Second,
 			ReadTimeout:       5 * time.Second,
 			WriteTimeout:      10 * time.Second,

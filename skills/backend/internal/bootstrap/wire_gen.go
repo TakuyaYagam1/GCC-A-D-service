@@ -8,13 +8,17 @@ package bootstrap
 
 import (
 	"github.com/TakuyaYagam1/skills/config"
+	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/v1"
 	"github.com/goforj/wire"
 )
 
 // Injectors from wire.go:
 
 func Build(configConfig config.Config) (*App, error) {
-	app, err := NewApp(configConfig)
+	dependencies := newHandlerDependencies()
+	handler := v1.NewHandler(dependencies)
+	httpHandler := v1.NewRouter(handler)
+	app, err := NewApp(configConfig, httpHandler)
 	if err != nil {
 		return nil, err
 	}
@@ -23,4 +27,11 @@ func Build(configConfig config.Config) (*App, error) {
 
 // wire.go:
 
-var appSet = wire.NewSet(NewApp)
+var appSet = wire.NewSet(
+	NewApp,
+	newHandlerDependencies, v1.NewHandler, v1.NewRouter,
+)
+
+func newHandlerDependencies() v1.Dependencies {
+	return v1.Dependencies{}
+}
