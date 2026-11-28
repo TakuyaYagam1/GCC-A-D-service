@@ -21,8 +21,10 @@ var appSet = wire.NewSet(
 	NewApp,
 	postgres.NewUserStore,
 	postgres.NewSessionStore,
+	postgres.NewOrganizationStore,
 	password.New,
 	provideAuth,
+	provideOrganization,
 	provideAuthInitializer,
 	newHandlerDependencies,
 	v1.NewHandler,
@@ -30,11 +32,13 @@ var appSet = wire.NewSet(
 	wire.Bind(new(outbound.UserRepository), new(*postgres.UserStore)),
 	wire.Bind(new(outbound.SessionStore), new(*postgres.SessionStore)),
 	wire.Bind(new(outbound.AccessKeyStore), new(*postgres.SessionStore)),
+	wire.Bind(new(outbound.OrganizationRepository), new(*postgres.OrganizationStore)),
+	wire.Bind(new(outbound.InvitationStore), new(*postgres.OrganizationStore)),
 	wire.Bind(new(outbound.PasswordHasher), new(*password.Hasher)),
 )
 
-func newHandlerDependencies(cfg config.Config, auth *usecase.Auth) v1.Dependencies {
-	return v1.Dependencies{Auth: auth, CookieSecure: cfg.SessionCookieSecure}
+func newHandlerDependencies(cfg config.Config, auth *usecase.Auth, organizations *usecase.OrganizationUseCase) v1.Dependencies {
+	return v1.Dependencies{Auth: auth, Organizations: organizations, CookieSecure: cfg.SessionCookieSecure}
 }
 
 func provideAuth(cfg config.Config, users outbound.UserRepository, sessions outbound.SessionStore, keys outbound.AccessKeyStore, passwords outbound.PasswordHasher) (*usecase.Auth, error) {
@@ -46,6 +50,15 @@ func provideAuth(cfg config.Config, users outbound.UserRepository, sessions outb
 		Clock:          systemClock{},
 		Tokens:         rand.Reader,
 		AccessTokenTTL: cfg.AccessTokenTTL,
+	})
+}
+
+func provideOrganization(organizations outbound.OrganizationRepository, invitations outbound.InvitationStore) (*usecase.OrganizationUseCase, error) {
+	return usecase.NewOrganizationUseCase(usecase.OrganizationDependencies{
+		Organizations: organizations,
+		Invitations:   invitations,
+		Clock:         systemClock{},
+		Tokens:        rand.Reader,
 	})
 }
 
@@ -63,3 +76,4 @@ func Build(config.Config) (*App, error) {
 	wire.Build(appSet)
 	return nil, nil
 }
+

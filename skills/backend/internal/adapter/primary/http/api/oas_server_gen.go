@@ -22,7 +22,7 @@ type Handler interface {
 	ApprovePeerRequest(ctx context.Context, req *ApprovePeerRequest, params ApprovePeerRequestParams) (*PeerRequest, error)
 	// CreateInvitation implements createInvitation operation.
 	//
-	// Requires owner or issuer membership; invite tokens are opaque and expire.
+	// Requires owner membership; invitation roles are limited to issuer and member.
 	//
 	// POST /api/v1/organizations/{organization_id}/invitations
 	CreateInvitation(ctx context.Context, req *CreateInvitationRequest, params CreateInvitationParams) (*Invitation, error)

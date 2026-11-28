@@ -33,7 +33,7 @@ func (UnimplementedHandler) ApprovePeerRequest(ctx context.Context, req *Approve
 
 // CreateInvitation implements createInvitation operation.
 //
-// Requires owner or issuer membership; invite tokens are opaque and expire.
+// Requires owner membership; invitation roles are limited to issuer and member.
 //
 // POST /api/v1/organizations/{organization_id}/invitations
 func (UnimplementedHandler) CreateInvitation(ctx context.Context, req *CreateInvitationRequest, params CreateInvitationParams) (r *Invitation, _ error) {

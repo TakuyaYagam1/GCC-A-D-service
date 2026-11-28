@@ -450,7 +450,7 @@ func (s *Server) handleApprovePeerRequestRequest(args [1]string, argsEscaped boo
 
 // handleCreateInvitationRequest handles createInvitation operation.
 //
-// Requires owner or issuer membership; invite tokens are opaque and expire.
+// Requires owner membership; invitation roles are limited to issuer and member.
 //
 // POST /api/v1/organizations/{organization_id}/invitations
 func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

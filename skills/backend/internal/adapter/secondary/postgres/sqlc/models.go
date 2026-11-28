@@ -16,6 +16,31 @@ type AccessSigningKey struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
+type Organization struct {
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type OrganizationInvitation struct {
+	ID               uuid.UUID          `json:"id"`
+	OrganizationID   uuid.UUID          `json:"organization_id"`
+	TokenHash        []byte             `json:"token_hash"`
+	Role             string             `json:"role"`
+	CreatedByUserID  uuid.UUID          `json:"created_by_user_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	ConsumedAt       pgtype.Timestamptz `json:"consumed_at"`
+	ConsumedByUserID pgtype.UUID        `json:"consumed_by_user_id"`
+}
+
+type OrganizationMembership struct {
+	OrganizationID uuid.UUID          `json:"organization_id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	Role           string             `json:"role"`
+	JoinedAt       pgtype.Timestamptz `json:"joined_at"`
+}
+
 type RefreshSession struct {
 	TokenHash      []byte             `json:"token_hash"`
 	UserID         uuid.UUID          `json:"user_id"`

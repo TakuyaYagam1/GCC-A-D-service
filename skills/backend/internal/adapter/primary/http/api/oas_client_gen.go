@@ -43,7 +43,7 @@ type Invoker interface {
 	ApprovePeerRequest(ctx context.Context, request *ApprovePeerRequest, params ApprovePeerRequestParams) (*PeerRequest, error)
 	// CreateInvitation invokes createInvitation operation.
 	//
-	// Requires owner or issuer membership; invite tokens are opaque and expire.
+	// Requires owner membership; invitation roles are limited to issuer and member.
 	//
 	// POST /api/v1/organizations/{organization_id}/invitations
 	CreateInvitation(ctx context.Context, request *CreateInvitationRequest, params CreateInvitationParams) (*Invitation, error)
@@ -557,7 +557,7 @@ func (c *Client) sendApprovePeerRequest(ctx context.Context, request *ApprovePee
 
 // CreateInvitation invokes createInvitation operation.
 //
-// Requires owner or issuer membership; invite tokens are opaque and expire.
+// Requires owner membership; invitation roles are limited to issuer and member.
 //
 // POST /api/v1/organizations/{organization_id}/invitations
 func (c *Client) CreateInvitation(ctx context.Context, request *CreateInvitationRequest, params CreateInvitationParams) (*Invitation, error) {

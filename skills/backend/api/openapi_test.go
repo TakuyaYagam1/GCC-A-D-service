@@ -22,8 +22,9 @@ type openAPIDocument struct {
 
 type operation struct {
 	OperationID  string                 `yaml:"operationId"`
-	RequestBody  *requestBody            `yaml:"requestBody"`
-	Responses    map[string]response     `yaml:"responses"`
+	Description  string                 `yaml:"description"`
+	RequestBody  *requestBody           `yaml:"requestBody"`
+	Responses    map[string]response    `yaml:"responses"`
 	Security     []map[string][]string  `yaml:"security"`
 	MaxBodyBytes int                    `yaml:"x-max-body-bytes"`
 }
@@ -127,6 +128,18 @@ func TestOpenAPIContractOperationIDs(t *testing.T) {
 	sort.Strings(want)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("operation IDs = %v, want %v", got, want)
+	}
+}
+
+func TestOpenAPIInvitationRequiresOwner(t *testing.T) {
+	document := loadContract(t)
+	invitation, ok := findOperation(document, "createInvitation")
+	if !ok {
+		t.Fatal("createInvitation operation is missing")
+	}
+	description := strings.ToLower(invitation.Description)
+	if !strings.Contains(description, "owner") || strings.Contains(description, "owner or issuer") {
+		t.Fatalf("createInvitation description = %q, want owner-only authorization", invitation.Description)
 	}
 }
 

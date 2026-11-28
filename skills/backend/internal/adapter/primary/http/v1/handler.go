@@ -8,15 +8,17 @@ import (
 )
 
 type Dependencies struct {
-	Auth         AuthService
-	Security     api.SecurityHandler
-	CookieSecure bool
+	Auth          AuthService
+	Organizations OrganizationService
+	Security      api.SecurityHandler
+	CookieSecure  bool
 }
 
 type Handler struct {
-	auth         AuthService
-	security     api.SecurityHandler
-	cookieSecure bool
+	auth          AuthService
+	organizations OrganizationService
+	security      api.SecurityHandler
+	cookieSecure  bool
 }
 
 var _ api.Handler = (*Handler)(nil)
@@ -24,9 +26,10 @@ var _ api.SecurityHandler = (*Handler)(nil)
 
 func NewHandler(dependencies Dependencies) *Handler {
 	handler := &Handler{
-		auth:         dependencies.Auth,
-		security:     dependencies.Security,
-		cookieSecure: dependencies.CookieSecure,
+		auth:          dependencies.Auth,
+		organizations: dependencies.Organizations,
+		security:      dependencies.Security,
+		cookieSecure:  dependencies.CookieSecure,
 	}
 	if handler.security == nil {
 		handler.security = middleware.NewSession(dependencies.Auth)
@@ -34,25 +37,16 @@ func NewHandler(dependencies Dependencies) *Handler {
 	return handler
 }
 
-func (h *Handler) AcceptInvitation(context.Context, *api.AcceptInvitationRequest) (*api.OrganizationMembership, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) ApprovePeerRequest(context.Context, *api.ApprovePeerRequest, api.ApprovePeerRequestParams) (*api.PeerRequest, error) {
 	return nil, errNotImplemented
 }
 
-func (h *Handler) CreateInvitation(context.Context, *api.CreateInvitationRequest, api.CreateInvitationParams) (*api.Invitation, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) CreateManagedFederationKey(context.Context, api.CreateManagedFederationKeyParams) (*api.FederationKey, error) {
 	return nil, errNotImplemented
 }
 
-func (h *Handler) CreateOrganization(context.Context, *api.CreateOrganizationRequest) (*api.Organization, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) CreatePeerRequest(context.Context, *api.CreatePeerRequest, api.CreatePeerRequestParams) (*api.PeerRequest, error) {
 	return nil, errNotImplemented
@@ -103,9 +97,6 @@ func (h *Handler) GetHolderCredentialProof(context.Context, api.GetHolderCredent
 	return nil, errNotImplemented
 }
 
-func (h *Handler) GetOrganization(context.Context, api.GetOrganizationParams) (*api.Organization, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) GetOrganizationFederationKey(context.Context, api.GetOrganizationFederationKeyParams) (*api.FederationKey, error) {
 	return nil, errNotImplemented
@@ -147,13 +138,7 @@ func (h *Handler) ListFederationEdges(context.Context, api.ListFederationEdgesPa
 	return nil, errNotImplemented
 }
 
-func (h *Handler) ListMembers(context.Context, api.ListMembersParams) (*api.MemberList, error) {
-	return nil, errNotImplemented
-}
 
-func (h *Handler) ListOrganizations(context.Context, api.ListOrganizationsParams) (*api.OrganizationList, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) PreviewPortfolioPackage(context.Context, api.PreviewPortfolioPackageParams) (*api.PortfolioPreview, error) {
 	return nil, errNotImplemented
@@ -175,9 +160,6 @@ func (h *Handler) RecoverVaultRecord(context.Context, *api.RecoverVaultRecordReq
 	return nil, errNotImplemented
 }
 
-func (h *Handler) UpdateMemberRole(context.Context, *api.UpdateMemberRoleRequest, api.UpdateMemberRoleParams) (*api.Member, error) {
-	return nil, errNotImplemented
-}
 
 func (h *Handler) HandleAccessToken(ctx context.Context, operation api.OperationName, token api.AccessToken) (context.Context, error) {
 	return h.security.HandleAccessToken(ctx, operation, token)

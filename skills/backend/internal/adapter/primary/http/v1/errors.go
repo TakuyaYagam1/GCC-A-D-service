@@ -57,15 +57,34 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		status = http.StatusUnauthorized
 		code = "invalid_session"
 		message = "session is no longer valid"
-	case errors.Is(err, domain.ErrInvalidUsername), errors.Is(err, domain.ErrInvalidPassword):
+	case errors.Is(err, domain.ErrInvalidUsername), errors.Is(err, domain.ErrInvalidPassword),
+		errors.Is(err, domain.ErrInvalidOrganizationName), errors.Is(err, domain.ErrInvalidOrgRole),
+		errors.Is(err, domain.ErrInvalidInvitationToken), errors.Is(err, domain.ErrInvalidCursor),
+		errors.Is(err, domain.ErrInvalidPageLimit):
 		status = http.StatusBadRequest
 		code = "validation_error"
 		message = "request validation failed"
-	case errors.Is(err, domain.ErrUsernameConflict), errors.Is(err, domain.ErrSessionConflict):
+	case errors.Is(err, domain.ErrPermissionDenied):
+		status = http.StatusForbidden
+		code = "forbidden"
+		message = "organization permission denied"
+	case errors.Is(err, domain.ErrInvitationExpired):
+		status = http.StatusGone
+		code = "invitation_expired"
+		message = "invitation has expired"
+	case errors.Is(err, domain.ErrInvitationUsed):
+		status = http.StatusConflict
+		code = "invitation_used"
+		message = "invitation has already been used"
+	case errors.Is(err, domain.ErrUsernameConflict), errors.Is(err, domain.ErrSessionConflict),
+		errors.Is(err, domain.ErrInvitationConflict), errors.Is(err, domain.ErrMembershipConflict),
+		errors.Is(err, domain.ErrOwnerRoleProtected):
 		status = http.StatusConflict
 		code = "conflict"
 		message = "request conflicts with existing state"
-	case errors.Is(err, domain.ErrUserNotFound), errors.Is(err, errNotFound):
+	case errors.Is(err, domain.ErrUserNotFound), errors.Is(err, domain.ErrOrganizationNotFound),
+		errors.Is(err, domain.ErrMembershipNotFound), errors.Is(err, domain.ErrInvitationNotFound),
+		errors.Is(err, errNotFound):
 		status = http.StatusNotFound
 		code = "not_found"
 		message = "resource not found"

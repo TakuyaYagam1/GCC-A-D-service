@@ -199,7 +199,7 @@ paths:
     post:
       operationId: createInvitation
       summary: Invite a user to an organization
-      description: Requires owner or issuer membership; invite tokens are opaque and expire.
+      description: Requires owner membership; invitation roles are limited to issuer and member.
       security:
         - accessToken: []
       requestBody:
