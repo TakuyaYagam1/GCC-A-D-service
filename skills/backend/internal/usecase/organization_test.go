@@ -390,7 +390,7 @@ func TestConcurrentInvitationConsumptionHasSingleWinner(t *testing.T) {
 	}
 }
 
-func newOrganizationFixture(t *testing.T) (*OrganizationUseCase, *memoryOrganizationRepository, *memoryInvitationStore, *fakeClock) {
+func newOrganizationFixture(t *testing.T) (*Organization, *memoryOrganizationRepository, *memoryInvitationStore, *fakeClock) {
 	t.Helper()
 	clock := &fakeClock{now: time.Date(2026, time.November, 28, 12, 0, 0, 0, time.UTC)}
 	repository := &memoryOrganizationRepository{
@@ -399,14 +399,9 @@ func newOrganizationFixture(t *testing.T) (*OrganizationUseCase, *memoryOrganiza
 		clock:         clock,
 	}
 	invitations := &memoryInvitationStore{records: make(map[domain.TokenHash]memoryInvitationRecord), organizations: repository}
-	service, err := NewOrganizationUseCase(OrganizationDependencies{
-		Organizations: repository,
-		Invitations:   invitations,
-		Clock:         clock,
-		Tokens:        &counterReader{},
-	})
+	service, err := NewOrganization(repository, invitations, clock, &counterReader{})
 	if err != nil {
-		t.Fatalf("NewOrganizationUseCase: %v", err)
+		t.Fatalf("NewOrganization: %v", err)
 	}
 	return service, repository, invitations, clock
 }

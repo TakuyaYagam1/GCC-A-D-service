@@ -11,8 +11,8 @@ import (
 )
 
 type openAPIDocument struct {
-	OpenAPI    string                         `yaml:"openapi"`
-	Paths      map[string]map[string]operation `yaml:"paths"`
+	OpenAPI    string              `yaml:"openapi"`
+	Paths      map[string]pathItem `yaml:"paths"`
 	Components struct {
 		Schemas         map[string]schema         `yaml:"schemas"`
 		SecuritySchemes map[string]securityScheme `yaml:"securitySchemes"`
@@ -20,13 +20,34 @@ type openAPIDocument struct {
 	Limits serviceLimits `yaml:"x-skills-limits"`
 }
 
+type pathItem map[string]operation
+
+func (p *pathItem) UnmarshalYAML(node *yaml.Node) error {
+	parsed := make(pathItem)
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		name := node.Content[index].Value
+		switch name {
+		case "delete", "get", "head", "options", "patch", "post", "put", "trace":
+		default:
+			continue
+		}
+		var operation operation
+		if err := node.Content[index+1].Decode(&operation); err != nil {
+			return err
+		}
+		parsed[name] = operation
+	}
+	*p = parsed
+	return nil
+}
+
 type operation struct {
-	OperationID  string                 `yaml:"operationId"`
-	Description  string                 `yaml:"description"`
-	RequestBody  *requestBody           `yaml:"requestBody"`
-	Responses    map[string]response    `yaml:"responses"`
-	Security     []map[string][]string  `yaml:"security"`
-	MaxBodyBytes int                    `yaml:"x-max-body-bytes"`
+	OperationID  string                `yaml:"operationId"`
+	Description  string                `yaml:"description"`
+	RequestBody  *requestBody          `yaml:"requestBody"`
+	Responses    map[string]response   `yaml:"responses"`
+	Security     []map[string][]string `yaml:"security"`
+	MaxBodyBytes int                   `yaml:"x-max-body-bytes"`
 }
 
 type requestBody struct {
@@ -46,6 +67,7 @@ type header struct {
 }
 
 type schema struct {
+	Ref        string            `yaml:"$ref"`
 	Type       string            `yaml:"type"`
 	Format     string            `yaml:"format"`
 	Required   []string          `yaml:"required"`
@@ -65,6 +87,7 @@ type securityScheme struct {
 type serviceLimits struct {
 	JSONBodyBytes           int `yaml:"json_body_bytes"`
 	PortfolioArchiveBytes   int `yaml:"portfolio_archive_bytes"`
+	PortfolioMultipartBytes int `yaml:"portfolio_multipart_bytes"`
 	PortfolioExtractedBytes int `yaml:"portfolio_extracted_bytes"`
 	PortfolioEntries        int `yaml:"portfolio_entries"`
 	SampleJSONBytes         int `yaml:"sample_json_bytes"`
@@ -216,6 +239,7 @@ func TestOpenAPIContractRequestAndDisclosureLimits(t *testing.T) {
 	if got, want := document.Limits, (serviceLimits{
 		JSONBodyBytes:           131072,
 		PortfolioArchiveBytes:   1048576,
+		PortfolioMultipartBytes: 1114112,
 		PortfolioExtractedBytes: 2097152,
 		PortfolioEntries:        32,
 		SampleJSONBytes:         65536,
@@ -241,14 +265,18 @@ func TestOpenAPIContractRequestAndDisclosureLimits(t *testing.T) {
 	if !ok {
 		t.Fatal("importPortfolioPackage is missing")
 	}
-	if importPackage.MaxBodyBytes != document.Limits.PortfolioArchiveBytes {
-		t.Errorf("portfolio upload body limit = %d, want %d", importPackage.MaxBodyBytes, document.Limits.PortfolioArchiveBytes)
+	if importPackage.MaxBodyBytes != document.Limits.PortfolioMultipartBytes {
+		t.Errorf("portfolio upload body limit = %d, want %d", importPackage.MaxBodyBytes, document.Limits.PortfolioMultipartBytes)
 	}
 	form, ok := importPackage.RequestBody.Content["multipart/form-data"]
 	if !ok {
 		t.Fatal("portfolio upload is not multipart/form-data")
 	}
-	archive, ok := form.Schema.Properties["archive"]
+	upload, ok := resolveSchema(document, form.Schema)
+	if !ok {
+		t.Fatalf("portfolio upload schema reference %q is missing", form.Schema.Ref)
+	}
+	archive, ok := upload.Properties["archive"]
 	if !ok || archive.MaxLength != document.Limits.PortfolioArchiveBytes {
 		t.Errorf("portfolio archive schema = %#v, want maxLength %d", archive, document.Limits.PortfolioArchiveBytes)
 	}
@@ -256,6 +284,18 @@ func TestOpenAPIContractRequestAndDisclosureLimits(t *testing.T) {
 	if proofs.MaxItems != document.Limits.DisclosureProofs {
 		t.Errorf("disclosure proofs maxItems = %d, want %d", proofs.MaxItems, document.Limits.DisclosureProofs)
 	}
+}
+
+func resolveSchema(document openAPIDocument, value schema) (schema, bool) {
+	if value.Ref == "" {
+		return value, true
+	}
+	const prefix = "#/components/schemas/"
+	if !strings.HasPrefix(value.Ref, prefix) {
+		return schema{}, false
+	}
+	resolved, ok := document.Components.Schemas[strings.TrimPrefix(value.Ref, prefix)]
+	return resolved, ok
 }
 
 func findOperation(document openAPIDocument, operationID string) (operation, bool) {

@@ -9,17 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// OrganizationService exposes organization workflows to the HTTP adapter.
-type OrganizationService interface {
-	CreateOrganization(context.Context, domain.UserID, string) (domain.Organization, error)
-	GetOrganization(context.Context, domain.UserID, domain.OrgID) (domain.Organization, error)
-	ListOrganizations(context.Context, domain.UserID, int, string) ([]domain.Organization, string, error)
-	CreateInvitation(context.Context, domain.UserID, domain.OrgID, domain.OrgRole) (domain.Invitation, error)
-	AcceptInvitation(context.Context, domain.UserID, string) (domain.OrganizationMembership, error)
-	ListMembers(context.Context, domain.UserID, domain.OrgID, int, string) ([]domain.Member, string, error)
-	UpdateMemberRole(context.Context, domain.UserID, domain.OrgID, domain.UserID, domain.OrgRole) (domain.Member, error)
-}
-
 func (h *Handler) CreateOrganization(ctx context.Context, request *api.CreateOrganizationRequest) (*api.Organization, error) {
 	userID, err := currentUserID(ctx)
 	if err != nil {

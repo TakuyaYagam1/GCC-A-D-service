@@ -22,18 +22,18 @@ func TestNormalizeUsername(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := NormalizeUsername(test.input)
-				if test.wantErr {
-					if !errors.Is(err, ErrInvalidUsername) {
-						t.Fatalf("NormalizeUsername(%q) error = %v, want ErrInvalidUsername", test.input, err)
-					}
-					return
+			if test.wantErr {
+				if !errors.Is(err, ErrInvalidUsername) {
+					t.Fatalf("NormalizeUsername(%q) error = %v, want ErrInvalidUsername", test.input, err)
 				}
-				if err != nil {
-					t.Fatalf("NormalizeUsername(%q): %v", test.input, err)
-				}
-				if got != test.expected {
-					t.Fatalf("NormalizeUsername(%q) = %q, want %q", test.input, got, test.expected)
-				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("NormalizeUsername(%q): %v", test.input, err)
+			}
+			if got != test.expected {
+				t.Fatalf("NormalizeUsername(%q) = %q, want %q", test.input, got, test.expected)
+			}
 		})
 	}
 }

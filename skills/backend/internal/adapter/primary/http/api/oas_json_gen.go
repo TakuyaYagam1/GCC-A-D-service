@@ -118,13 +118,20 @@ func (s *ApprovePeerRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ApprovePeerRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("signature")
-		e.Str(s.Signature)
+		e.FieldStart("organization_id")
+		json.EncodeUUID(e, s.OrganizationID)
+	}
+	{
+		if s.Signature.Set {
+			e.FieldStart("signature")
+			s.Signature.Encode(e)
+		}
 	}
 }
 
-var jsonFieldsNameOfApprovePeerRequest = [1]string{
-	0: "signature",
+var jsonFieldsNameOfApprovePeerRequest = [2]string{
+	0: "organization_id",
+	1: "signature",
 }
 
 // Decode decodes ApprovePeerRequest from json.
@@ -136,12 +143,22 @@ func (s *ApprovePeerRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "signature":
+		case "organization_id":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Signature = string(v)
+				v, err := json.DecodeUUID(d)
+				s.OrganizationID = v
 				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"organization_id\"")
+			}
+		case "signature":
+			if err := func() error {
+				s.Signature.Reset()
+				if err := s.Signature.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -818,10 +835,15 @@ func (s *CreatePortfolioRequest) encodeFields(e *jx.Encoder) {
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
+	{
+		e.FieldStart("holder_message")
+		e.Str(s.HolderMessage)
+	}
 }
 
-var jsonFieldsNameOfCreatePortfolioRequest = [1]string{
+var jsonFieldsNameOfCreatePortfolioRequest = [2]string{
 	0: "name",
+	1: "holder_message",
 }
 
 // Decode decodes CreatePortfolioRequest from json.
@@ -845,6 +867,18 @@ func (s *CreatePortfolioRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "holder_message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.HolderMessage = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"holder_message\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -855,7 +889,7 @@ func (s *CreatePortfolioRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -4604,14 +4638,19 @@ func (s *PeerRequest) encodeFields(e *jx.Encoder) {
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
+	{
+		e.FieldStart("expires_at")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
 }
 
-var jsonFieldsNameOfPeerRequest = [5]string{
+var jsonFieldsNameOfPeerRequest = [6]string{
 	0: "id",
 	1: "organization_id",
 	2: "peer_organization_id",
 	3: "status",
 	4: "created_at",
+	5: "expires_at",
 }
 
 // Decode decodes PeerRequest from json.
@@ -4681,6 +4720,18 @@ func (s *PeerRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
+		case "expires_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expires_at\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -4691,7 +4742,7 @@ func (s *PeerRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

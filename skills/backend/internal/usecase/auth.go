@@ -26,23 +26,10 @@ const (
 	accessTokenIDBytes   = 16
 )
 
-// Clock supplies the current time for authentication decisions.
 type Clock interface {
 	Now() time.Time
 }
 
-// AuthDependencies are the outbound adapters and deterministic sources used by authentication.
-type AuthDependencies struct {
-	Users          outbound.UserRepository
-	Sessions       outbound.SessionStore
-	AccessKeys     outbound.AccessKeyStore
-	Passwords      outbound.PasswordHasher
-	Clock          Clock
-	Tokens         io.Reader
-	AccessTokenTTL time.Duration
-}
-
-// Auth implements user registration, access JWTs, and rotating refresh sessions.
 type Auth struct {
 	users          outbound.UserRepository
 	sessions       outbound.SessionStore
@@ -53,26 +40,24 @@ type Auth struct {
 	accessTokenTTL time.Duration
 }
 
-// NewAuth validates and wires authentication dependencies.
-func NewAuth(dependencies AuthDependencies) (*Auth, error) {
-	if dependencies.Users == nil || dependencies.Sessions == nil || dependencies.AccessKeys == nil || dependencies.Passwords == nil || dependencies.Clock == nil || dependencies.Tokens == nil {
+func NewAuth(users outbound.UserRepository, sessions outbound.SessionStore, accessKeys outbound.AccessKeyStore, passwords outbound.PasswordHasher, clock Clock, tokens io.Reader, accessTokenTTL time.Duration) (*Auth, error) {
+	if users == nil || sessions == nil || accessKeys == nil || passwords == nil || clock == nil || tokens == nil {
 		return nil, errors.New("authentication dependencies are required")
 	}
-	if dependencies.AccessTokenTTL != AccessTokenLifetime {
+	if accessTokenTTL != AccessTokenLifetime {
 		return nil, fmt.Errorf("access token lifetime must be %s", AccessTokenLifetime)
 	}
 	return &Auth{
-		users:          dependencies.Users,
-		sessions:       dependencies.Sessions,
-		accessKeys:     dependencies.AccessKeys,
-		passwords:      dependencies.Passwords,
-		clock:          dependencies.Clock,
-		tokens:         dependencies.Tokens,
-		accessTokenTTL: dependencies.AccessTokenTTL,
+		users:          users,
+		sessions:       sessions,
+		accessKeys:     accessKeys,
+		passwords:      passwords,
+		clock:          clock,
+		tokens:         tokens,
+		accessTokenTTL: accessTokenTTL,
 	}, nil
 }
 
-// Initialize loads or creates the persisted access signing key before the service accepts requests.
 func (a *Auth) Initialize(ctx context.Context) error {
 	key, err := a.accessKeys.Current(ctx)
 	if err != nil {
@@ -84,7 +69,6 @@ func (a *Auth) Initialize(ctx context.Context) error {
 	return nil
 }
 
-// Register creates a normalized user with an Argon2id password hash.
 func (a *Auth) Register(ctx context.Context, username, password string) (domain.User, error) {
 	normalized, err := domain.NormalizeUsername(username)
 	if err != nil {
@@ -107,7 +91,6 @@ func (a *Auth) Register(ctx context.Context, username, password string) (domain.
 	return user, nil
 }
 
-// Login verifies credentials and creates independent access and refresh tokens.
 func (a *Auth) Login(ctx context.Context, username, password string) (domain.Session, error) {
 	normalized, err := domain.NormalizeUsername(username)
 	if err != nil {
@@ -136,7 +119,6 @@ func (a *Auth) Login(ctx context.Context, username, password string) (domain.Ses
 	return a.createSession(ctx, user)
 }
 
-// Refresh rotates a valid opaque refresh token and returns its replacement once.
 func (a *Auth) Refresh(ctx context.Context, token string) (domain.Session, error) {
 	oldHash, err := hashRefreshToken(token)
 	if err != nil {
@@ -183,7 +165,6 @@ func (a *Auth) Refresh(ctx context.Context, token string) (domain.Session, error
 	}, nil
 }
 
-// Logout revokes the refresh session represented by the presented token.
 func (a *Auth) Logout(ctx context.Context, token string) error {
 	hash, err := hashRefreshToken(token)
 	if err != nil {
@@ -195,7 +176,6 @@ func (a *Auth) Logout(ctx context.Context, token string) error {
 	return nil
 }
 
-// Authenticate verifies an access JWT and returns its explicit user principal.
 func (a *Auth) Authenticate(ctx context.Context, token string) (domain.Principal, error) {
 	key, err := a.accessKeys.Current(ctx)
 	if err != nil {
@@ -211,7 +191,6 @@ func (a *Auth) Authenticate(ctx context.Context, token string) (domain.Principal
 	return principal, nil
 }
 
-// User returns one user for an already-verified principal.
 func (a *Auth) User(ctx context.Context, id domain.UserID) (domain.User, error) {
 	user, err := a.users.ByID(ctx, id)
 	if err != nil {

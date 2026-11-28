@@ -12,6 +12,7 @@ servers:
 x-skills-limits:
   json_body_bytes: 131072
   portfolio_archive_bytes: 1048576
+  portfolio_multipart_bytes: 1114112
   portfolio_extracted_bytes: 2097152
   portfolio_entries: 32
   sample_json_bytes: 65536
@@ -94,8 +95,8 @@ paths:
               schema: {type: string, const: no-store}
             Set-Cookie:
               description: >-
-                Replaces the opaque refresh token only. Path=/api/v1/auth; HttpOnly;
-                SameSite=Strict; Secure on HTTPS deployments.
+                Replaces refresh_token with a new opaque refresh token only.
+                Path=/api/v1/auth; HttpOnly; SameSite=Strict; Secure on HTTPS deployments.
               schema: {type: string}
           content:
             application/json:
@@ -516,7 +517,7 @@ paths:
         content:
           multipart/form-data:
             schema: {$ref: '#/components/schemas/PortfolioPackageUpload'}
-      x-max-body-bytes: 1048576
+      x-max-body-bytes: 1114112
       responses:
         "201":
           description: Portfolio package imported
@@ -1107,9 +1108,10 @@ components:
     CreatePortfolioRequest:
       type: object
       additionalProperties: false
-      required: [name]
+      required: [name, holder_message]
       properties:
         name: {type: string, minLength: 1, maxLength: 128}
+        holder_message: {type: string, minLength: 1, maxLength: 4096}
     Portfolio:
       type: object
       additionalProperties: false
@@ -1173,18 +1175,20 @@ components:
     PeerRequest:
       type: object
       additionalProperties: false
-      required: [id, organization_id, peer_organization_id, status, created_at]
+      required: [id, organization_id, peer_organization_id, status, created_at, expires_at]
       properties:
         id: {type: string, format: uuid}
         organization_id: {type: string, format: uuid}
         peer_organization_id: {type: string, format: uuid}
         status: {type: string, enum: [pending, approved, rejected]}
         created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
     ApprovePeerRequest:
       type: object
       additionalProperties: false
-      required: [signature]
+      required: [organization_id]
       properties:
+        organization_id: {type: string, format: uuid}
         signature: {type: string, minLength: 1, maxLength: 512}
     ImportPeerRelationRequest:
       type: object

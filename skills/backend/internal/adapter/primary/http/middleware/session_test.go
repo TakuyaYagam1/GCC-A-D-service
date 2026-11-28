@@ -13,7 +13,7 @@ import (
 func TestHandleAccessTokenInjectsPrincipalWithoutRoles(t *testing.T) {
 	userID := domain.UserID(uuid.MustParse("a5c59c6e-37c9-4f56-a7ec-8f6c616c0001"))
 	auth := &fakeAuthenticator{principal: domain.Principal{UserID: userID}}
-	security := NewSession(auth)
+	security := NewSecurityHandler(auth)
 
 	ctx, err := security.HandleAccessToken(context.Background(), api.LoginUserOperation, api.AccessToken{
 		Token: "signed-access-token",
@@ -35,7 +35,7 @@ func TestHandleAccessTokenInjectsPrincipalWithoutRoles(t *testing.T) {
 }
 
 func TestHandleRefreshCookieAddsOnlyRefreshToken(t *testing.T) {
-	security := NewSession(&fakeAuthenticator{})
+	security := NewSecurityHandler(&fakeAuthenticator{})
 	ctx, err := security.HandleRefreshCookie(context.Background(), api.RefreshSessionOperation, api.RefreshCookie{APIKey: "opaque-refresh-token"})
 	if err != nil {
 		t.Fatalf("HandleRefreshCookie: %v", err)
@@ -49,7 +49,7 @@ func TestHandleRefreshCookieAddsOnlyRefreshToken(t *testing.T) {
 }
 
 func TestHandleAccessTokenRejectsInvalidToken(t *testing.T) {
-	security := NewSession(&fakeAuthenticator{err: domain.ErrInvalidAccessToken})
+	security := NewSecurityHandler(&fakeAuthenticator{err: domain.ErrInvalidAccessToken})
 	if _, err := security.HandleAccessToken(context.Background(), api.GetCurrentUserOperation, api.AccessToken{Token: "invalid"}); !errors.Is(err, domain.ErrInvalidAccessToken) {
 		t.Fatalf("HandleAccessToken error = %v, want ErrInvalidAccessToken", err)
 	}

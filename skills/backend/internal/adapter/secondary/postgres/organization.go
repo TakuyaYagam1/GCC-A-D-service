@@ -16,18 +16,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// OrganizationStore persists organizations, memberships, and invitations.
 type OrganizationStore struct {
 	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
-// NewOrganizationStore creates the PostgreSQL organization and invitation adapter.
 func NewOrganizationStore(pool *pgxpool.Pool) *OrganizationStore {
 	return &OrganizationStore{pool: pool, queries: sqlc.New(pool)}
 }
 
-// CreateWithOwner inserts the organization and owner membership in one transaction.
 func (s *OrganizationStore) CreateWithOwner(ctx context.Context, ownerID domain.UserID, name domain.OrganizationName) (domain.Organization, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -57,7 +54,6 @@ func (s *OrganizationStore) CreateWithOwner(ctx context.Context, ownerID domain.
 	}, nil
 }
 
-// GetForUser returns a membership-scoped organization and the caller's role.
 func (s *OrganizationStore) GetForUser(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) (domain.Organization, error) {
 	row, err := s.queries.GetOrganizationForUser(ctx, sqlc.GetOrganizationForUserParams{
 		ID:     uuid.UUID(organizationID),
@@ -81,7 +77,6 @@ func (s *OrganizationStore) GetForUser(ctx context.Context, organizationID domai
 	}, nil
 }
 
-// ListForUser returns a keyset-paginated page of the caller's organizations.
 func (s *OrganizationStore) ListForUser(ctx context.Context, userID domain.UserID, after *domain.OrgID, limit int) ([]domain.Organization, bool, error) {
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
@@ -117,7 +112,6 @@ func (s *OrganizationStore) ListForUser(ctx context.Context, userID domain.UserI
 	return organizations, len(rows) > limit, nil
 }
 
-// RoleFor returns one member's role in the organization.
 func (s *OrganizationStore) RoleFor(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) (domain.OrgRole, error) {
 	role, err := s.queries.GetOrganizationMembershipRole(ctx, sqlc.GetOrganizationMembershipRoleParams{
 		OrganizationID: uuid.UUID(organizationID),
@@ -132,7 +126,6 @@ func (s *OrganizationStore) RoleFor(ctx context.Context, organizationID domain.O
 	return domain.ParseOrgRole(role)
 }
 
-// ListMembers returns a deterministic keyset-paginated page of organization members.
 func (s *OrganizationStore) ListMembers(ctx context.Context, organizationID domain.OrgID, after *domain.UserID, limit int) ([]domain.Member, bool, error) {
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
@@ -176,7 +169,6 @@ func (s *OrganizationStore) ListMembers(ctx context.Context, organizationID doma
 	return members[:limit], true, nil
 }
 
-// GetMember returns one organization membership and its public user name.
 func (s *OrganizationStore) GetMember(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) (domain.Member, error) {
 	row, err := s.queries.GetOrganizationMember(ctx, sqlc.GetOrganizationMemberParams{
 		OrganizationID: uuid.UUID(organizationID),
@@ -191,7 +183,6 @@ func (s *OrganizationStore) GetMember(ctx context.Context, organizationID domain
 	return memberFromRow(row.UserID, row.Username, row.Role, row.JoinedAt)
 }
 
-// SetRole changes only an existing non-owner membership.
 func (s *OrganizationStore) SetRole(ctx context.Context, organizationID domain.OrgID, userID domain.UserID, role domain.OrgRole) error {
 	updated, err := s.queries.SetOrganizationMemberRole(ctx, sqlc.SetOrganizationMemberRoleParams{
 		OrganizationID: uuid.UUID(organizationID),
@@ -214,7 +205,6 @@ func (s *OrganizationStore) SetRole(ctx context.Context, organizationID domain.O
 	return domain.ErrMembershipNotFound
 }
 
-// Create stores only a one-way invitation hash and returns its generated identifier.
 func (s *OrganizationStore) Create(ctx context.Context, organizationID domain.OrgID, createdBy domain.UserID, role domain.OrgRole, tokenHash domain.TokenHash, createdAt, expiresAt time.Time) (domain.InvitationID, error) {
 	id, err := s.queries.CreateOrganizationInvitation(ctx, sqlc.CreateOrganizationInvitationParams{
 		OrganizationID:  uuid.UUID(organizationID),
@@ -234,7 +224,6 @@ func (s *OrganizationStore) Create(ctx context.Context, organizationID domain.Or
 	return domain.InvitationID(id), nil
 }
 
-// Consume locks, marks, and applies an invitation in one transaction.
 func (s *OrganizationStore) Consume(ctx context.Context, userID domain.UserID, tokenHash domain.TokenHash, now time.Time) (domain.OrgID, domain.OrgRole, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {

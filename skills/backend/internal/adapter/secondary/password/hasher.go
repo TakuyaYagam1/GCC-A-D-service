@@ -21,15 +21,12 @@ const (
 	keySize            = 32
 )
 
-// Hasher encodes passwords as bounded Argon2id PHC strings.
 type Hasher struct{}
 
-// New returns a password hasher using the service's Argon2id parameters.
 func New() *Hasher {
 	return &Hasher{}
 }
 
-// Hash returns a fresh salted Argon2id password hash.
 func (*Hasher) Hash(value string) (domain.PasswordHash, error) {
 	salt := make([]byte, saltSize)
 	if _, err := io.ReadFull(rand.Reader, salt); err != nil {
@@ -46,7 +43,6 @@ func (*Hasher) Hash(value string) (domain.PasswordHash, error) {
 	return domain.PasswordHash(encoded), nil
 }
 
-// Verify checks a password without allowing stored PHC parameters to request unbounded work.
 func (*Hasher) Verify(encoded domain.PasswordHash, value string) error {
 	salt, expected, err := parseHash(string(encoded))
 	if err != nil {

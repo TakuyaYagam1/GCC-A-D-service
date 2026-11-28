@@ -58,16 +58,27 @@ func (s *AccessToken) SetRoles(val []string) {
 
 // Ref: #/components/schemas/ApprovePeerRequest
 type ApprovePeerRequest struct {
-	Signature string `json:"signature"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Signature      OptString `json:"signature"`
+}
+
+// GetOrganizationID returns the value of OrganizationID.
+func (s *ApprovePeerRequest) GetOrganizationID() uuid.UUID {
+	return s.OrganizationID
 }
 
 // GetSignature returns the value of Signature.
-func (s *ApprovePeerRequest) GetSignature() string {
+func (s *ApprovePeerRequest) GetSignature() OptString {
 	return s.Signature
 }
 
+// SetOrganizationID sets the value of OrganizationID.
+func (s *ApprovePeerRequest) SetOrganizationID(val uuid.UUID) {
+	s.OrganizationID = val
+}
+
 // SetSignature sets the value of Signature.
-func (s *ApprovePeerRequest) SetSignature(val string) {
+func (s *ApprovePeerRequest) SetSignature(val OptString) {
 	s.Signature = val
 }
 
@@ -297,7 +308,8 @@ func (s *CreatePeerRequest) SetPeerOrganizationID(val uuid.UUID) {
 
 // Ref: #/components/schemas/CreatePortfolioRequest
 type CreatePortfolioRequest struct {
-	Name string `json:"name"`
+	Name          string `json:"name"`
+	HolderMessage string `json:"holder_message"`
 }
 
 // GetName returns the value of Name.
@@ -305,9 +317,19 @@ func (s *CreatePortfolioRequest) GetName() string {
 	return s.Name
 }
 
+// GetHolderMessage returns the value of HolderMessage.
+func (s *CreatePortfolioRequest) GetHolderMessage() string {
+	return s.HolderMessage
+}
+
 // SetName sets the value of Name.
 func (s *CreatePortfolioRequest) SetName(val string) {
 	s.Name = val
+}
+
+// SetHolderMessage sets the value of HolderMessage.
+func (s *CreatePortfolioRequest) SetHolderMessage(val string) {
+	s.HolderMessage = val
 }
 
 // Ref: #/components/schemas/CreateQualificationSchemaRequest
@@ -1788,6 +1810,7 @@ type PeerRequest struct {
 	PeerOrganizationID uuid.UUID         `json:"peer_organization_id"`
 	Status             PeerRequestStatus `json:"status"`
 	CreatedAt          time.Time         `json:"created_at"`
+	ExpiresAt          time.Time         `json:"expires_at"`
 }
 
 // GetID returns the value of ID.
@@ -1815,6 +1838,11 @@ func (s *PeerRequest) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *PeerRequest) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
 // SetID sets the value of ID.
 func (s *PeerRequest) SetID(val uuid.UUID) {
 	s.ID = val
@@ -1838,6 +1866,11 @@ func (s *PeerRequest) SetStatus(val PeerRequestStatus) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *PeerRequest) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *PeerRequest) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
 }
 
 type PeerRequestStatus string

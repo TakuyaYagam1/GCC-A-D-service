@@ -6,19 +6,46 @@ import (
 	"strings"
 
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/api"
+	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/middleware"
+	"github.com/TakuyaYagam1/skills/internal/usecase"
 )
 
 const (
 	jsonBodyLimitBytes      int64 = 128 << 10
-	portfolioArchiveLimit   int64 = 1 << 20
+	portfolioMultipartLimit int64 = 1088 << 10
 	portfolioPackagesPrefix       = "/api/v1/portfolios/"
 	portfolioPackagesSuffix       = "/packages"
 )
 
-func NewRouter(handler *Handler) http.Handler {
+type Handler struct {
+	auth          *usecase.Auth
+	organizations *usecase.Organization
+	features      FeatureSet
+	cookieSecure  bool
+}
+
+type FeatureSet struct {
+	Credential *usecase.Credential
+	Portfolio  *usecase.Portfolio
+	Federation *usecase.Federation
+	Vault      *usecase.Vault
+}
+
+var _ api.Handler = (*Handler)(nil)
+
+func NewHandler(auth *usecase.Auth, organizations *usecase.Organization, features FeatureSet, cookieSecure bool) *Handler {
+	return &Handler{
+		auth:          auth,
+		organizations: organizations,
+		features:      features,
+		cookieSecure:  cookieSecure,
+	}
+}
+
+func NewServer(handler *Handler, security *middleware.SecurityHandler) (http.Handler, error) {
 	server, err := api.NewServer(
 		handler,
-		handler.security,
+		security,
 		api.WithErrorHandler(errorHandler),
 		api.WithNotFound(func(writer http.ResponseWriter, request *http.Request) {
 			errorHandler(request.Context(), writer, request, errNotFound)
@@ -31,7 +58,7 @@ func NewRouter(handler *Handler) http.Handler {
 		}),
 	)
 	if err != nil {
-		panic(fmt.Errorf("create OpenAPI router: %w", err))
+		return nil, fmt.Errorf("create OpenAPI router: %w", err)
 	}
 
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -50,7 +77,7 @@ func NewRouter(handler *Handler) http.Handler {
 		}
 		request.Body = http.MaxBytesReader(writer, request.Body, bodyLimit)
 		server.ServeHTTP(writer, request)
-	})
+	}), nil
 }
 
 func requestBodyLimit(request *http.Request) int64 {
@@ -61,5 +88,5 @@ func requestBodyLimit(request *http.Request) int64 {
 	if portfolioID == "" || strings.Contains(portfolioID, "/") {
 		return jsonBodyLimitBytes
 	}
-	return portfolioArchiveLimit
+	return portfolioMultipartLimit
 }

@@ -14,42 +14,31 @@ import (
 )
 
 const (
-	organizationPageMax       = 100
-	invitationTokenSize       = 32
-	invitationTokenLifetime   = 24 * time.Hour
+	organizationPageMax     = 100
+	invitationTokenSize     = 32
+	invitationTokenLifetime = 24 * time.Hour
 )
 
-// OrganizationDependencies supplies persistence and deterministic sources for organization workflows.
-type OrganizationDependencies struct {
-	Organizations outbound.OrganizationRepository
-	Invitations   outbound.InvitationStore
-	Clock         Clock
-	Tokens        io.Reader
-}
-
-// OrganizationUseCase applies the membership and invitation authorization rules.
-type OrganizationUseCase struct {
+type Organization struct {
 	organizations outbound.OrganizationRepository
 	invitations   outbound.InvitationStore
 	clock         Clock
 	tokens        io.Reader
 }
 
-// NewOrganizationUseCase validates and wires organization dependencies.
-func NewOrganizationUseCase(dependencies OrganizationDependencies) (*OrganizationUseCase, error) {
-	if dependencies.Organizations == nil || dependencies.Invitations == nil || dependencies.Clock == nil || dependencies.Tokens == nil {
+func NewOrganization(organizations outbound.OrganizationRepository, invitations outbound.InvitationStore, clock Clock, tokens io.Reader) (*Organization, error) {
+	if organizations == nil || invitations == nil || clock == nil || tokens == nil {
 		return nil, errors.New("organization dependencies are required")
 	}
-	return &OrganizationUseCase{
-		organizations: dependencies.Organizations,
-		invitations:   dependencies.Invitations,
-		clock:         dependencies.Clock,
-		tokens:        dependencies.Tokens,
+	return &Organization{
+		organizations: organizations,
+		invitations:   invitations,
+		clock:         clock,
+		tokens:        tokens,
 	}, nil
 }
 
-// CreateOrganization creates an organization and its initial owner membership in one repository operation.
-func (u *OrganizationUseCase) CreateOrganization(ctx context.Context, userID domain.UserID, value string) (domain.Organization, error) {
+func (u *Organization) CreateOrganization(ctx context.Context, userID domain.UserID, value string) (domain.Organization, error) {
 	name, err := domain.NormalizeOrganizationName(value)
 	if err != nil {
 		return domain.Organization{}, err
@@ -61,8 +50,7 @@ func (u *OrganizationUseCase) CreateOrganization(ctx context.Context, userID dom
 	return organization, nil
 }
 
-// GetOrganization returns an organization only when the caller is a member.
-func (u *OrganizationUseCase) GetOrganization(ctx context.Context, userID domain.UserID, organizationID domain.OrgID) (domain.Organization, error) {
+func (u *Organization) GetOrganization(ctx context.Context, userID domain.UserID, organizationID domain.OrgID) (domain.Organization, error) {
 	organization, err := u.organizations.GetForUser(ctx, organizationID, userID)
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("get organization for member: %w", err)
@@ -70,8 +58,7 @@ func (u *OrganizationUseCase) GetOrganization(ctx context.Context, userID domain
 	return organization, nil
 }
 
-// ListOrganizations returns a deterministic, membership-filtered page.
-func (u *OrganizationUseCase) ListOrganizations(ctx context.Context, userID domain.UserID, limit int, cursor string) ([]domain.Organization, string, error) {
+func (u *Organization) ListOrganizations(ctx context.Context, userID domain.UserID, limit int, cursor string) ([]domain.Organization, string, error) {
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
@@ -96,8 +83,7 @@ func (u *OrganizationUseCase) ListOrganizations(ctx context.Context, userID doma
 	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
 }
 
-// CreateInvitation creates a random one-time invitation for an owner only.
-func (u *OrganizationUseCase) CreateInvitation(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, role domain.OrgRole) (domain.Invitation, error) {
+func (u *Organization) CreateInvitation(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, role domain.OrgRole) (domain.Invitation, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
 	if err != nil {
 		return domain.Invitation{}, err
@@ -127,8 +113,7 @@ func (u *OrganizationUseCase) CreateInvitation(ctx context.Context, actorID doma
 	}, nil
 }
 
-// AcceptInvitation consumes the token and inserts membership atomically in the invitation store.
-func (u *OrganizationUseCase) AcceptInvitation(ctx context.Context, userID domain.UserID, token string) (domain.OrganizationMembership, error) {
+func (u *Organization) AcceptInvitation(ctx context.Context, userID domain.UserID, token string) (domain.OrganizationMembership, error) {
 	tokenHash, err := invitationTokenHash(token)
 	if err != nil {
 		return domain.OrganizationMembership{}, err
@@ -148,8 +133,7 @@ func (u *OrganizationUseCase) AcceptInvitation(ctx context.Context, userID domai
 	}, nil
 }
 
-// ListMembers exposes membership data only to an organization owner.
-func (u *OrganizationUseCase) ListMembers(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, limit int, cursor string) ([]domain.Member, string, error) {
+func (u *Organization) ListMembers(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, limit int, cursor string) ([]domain.Member, string, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return nil, "", err
 	}
@@ -177,8 +161,7 @@ func (u *OrganizationUseCase) ListMembers(ctx context.Context, actorID domain.Us
 	return items, domain.EncodeMemberCursor(items[len(items)-1].UserID), nil
 }
 
-// UpdateMemberRole lets an owner change only a non-owner member to issuer or member.
-func (u *OrganizationUseCase) UpdateMemberRole(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, targetID domain.UserID, role domain.OrgRole) (domain.Member, error) {
+func (u *Organization) UpdateMemberRole(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, targetID domain.UserID, role domain.OrgRole) (domain.Member, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
 	if err != nil {
 		return domain.Member{}, err
@@ -203,7 +186,7 @@ func (u *OrganizationUseCase) UpdateMemberRole(ctx context.Context, actorID doma
 	return member, nil
 }
 
-func (u *OrganizationUseCase) requireOwner(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) error {
+func (u *Organization) requireOwner(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) error {
 	role, err := u.organizations.RoleFor(ctx, organizationID, userID)
 	if err != nil {
 		return fmt.Errorf("check organization membership: %w", err)

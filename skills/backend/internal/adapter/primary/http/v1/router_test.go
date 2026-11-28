@@ -6,10 +6,21 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/middleware"
 )
 
+func newTestServer(t *testing.T) http.Handler {
+	t.Helper()
+	handler, err := NewServer(NewHandler(nil, nil, FeatureSet{}, false), middleware.NewSecurityHandler(nil))
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	return handler
+}
+
 func TestRouterHealthIncludesRequestID(t *testing.T) {
-	handler := NewRouter(NewHandler(Dependencies{}))
+	handler := newTestServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	request.Header.Set("X-Request-ID", "request-42")
 	response := httptest.NewRecorder()
@@ -34,7 +45,7 @@ func TestRouterHealthIncludesRequestID(t *testing.T) {
 }
 
 func TestRouterErrorsUseCentralEnvelopeAndRequestID(t *testing.T) {
-	handler := NewRouter(NewHandler(Dependencies{}))
+	handler := newTestServer(t)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Request-ID", "bad request id")
@@ -68,7 +79,7 @@ func TestRouterErrorsUseCentralEnvelopeAndRequestID(t *testing.T) {
 func TestRouterBoundsJSONBodies(t *testing.T) {
 	body := `{"username":"holder","password":"correct horse battery staple"}`
 	body += strings.Repeat(" ", 131073-len(body))
-	handler := NewRouter(NewHandler(Dependencies{}))
+	handler := newTestServer(t)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -81,7 +92,7 @@ func TestRouterBoundsJSONBodies(t *testing.T) {
 }
 
 func TestRouterNotFoundUsesCentralEnvelope(t *testing.T) {
-	handler := NewRouter(NewHandler(Dependencies{}))
+	handler := newTestServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/does-not-exist", nil)
 	response := httptest.NewRecorder()
 
@@ -106,7 +117,7 @@ func TestRouterNotFoundUsesCentralEnvelope(t *testing.T) {
 }
 
 func TestRouterRequiresAuthenticationForProtectedRoute(t *testing.T) {
-	handler := NewRouter(NewHandler(Dependencies{}))
+	handler := newTestServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
 	request.Header.Set("X-Request-ID", "protected-request-42")
 	response := httptest.NewRecorder()

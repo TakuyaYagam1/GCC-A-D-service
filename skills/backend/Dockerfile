@@ -25,7 +25,7 @@ FROM runtime AS backend
 COPY --from=build /out/skills /usr/local/bin/skills
 COPY --from=build /src/backend/db ./db
 USER 10001:10001
-EXPOSE 8080
+EXPOSE 8081
 ENTRYPOINT ["/usr/local/bin/skills"]
 
 FROM runtime AS preview-worker

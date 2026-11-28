@@ -20,17 +20,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// UserStore persists registered user identities.
 type UserStore struct {
 	queries *sqlc.Queries
 }
 
-// NewUserStore creates the PostgreSQL user repository.
 func NewUserStore(pool *pgxpool.Pool) *UserStore {
 	return &UserStore{queries: sqlc.New(pool)}
 }
 
-// SessionStore persists refresh sessions and the access signing key.
 type SessionStore struct {
 	pool       *pgxpool.Pool
 	queries    *sqlc.Queries
@@ -39,12 +36,10 @@ type SessionStore struct {
 	keyLoaded  bool
 }
 
-// NewSessionStore creates the PostgreSQL refresh-session and signing-key store.
 func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 	return &SessionStore{pool: pool, queries: sqlc.New(pool)}
 }
 
-// Create inserts one user with its already-hashed password.
 func (s *UserStore) Create(ctx context.Context, username domain.Username, passwordHash domain.PasswordHash) (domain.User, error) {
 	row, err := s.queries.CreateUser(ctx, sqlc.CreateUserParams{
 		Username:     string(username),
@@ -60,7 +55,6 @@ func (s *UserStore) Create(ctx context.Context, username domain.Username, passwo
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
-// ByUsername retrieves one normalized user by its unique login name.
 func (s *UserStore) ByUsername(ctx context.Context, username domain.Username) (domain.User, error) {
 	row, err := s.queries.GetUserByUsername(ctx, string(username))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -72,7 +66,6 @@ func (s *UserStore) ByUsername(ctx context.Context, username domain.Username) (d
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
-// ByID retrieves one user by its stable identifier.
 func (s *UserStore) ByID(ctx context.Context, id domain.UserID) (domain.User, error) {
 	row, err := s.queries.GetUserByID(ctx, uuidFromUserID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -84,7 +77,6 @@ func (s *UserStore) ByID(ctx context.Context, id domain.UserID) (domain.User, er
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
-// Create stores a refresh-token hash with its user and expiry.
 func (s *SessionStore) Create(ctx context.Context, userID domain.UserID, tokenHash domain.TokenHash, expiresAt time.Time) error {
 	if err := s.queries.CreateSession(ctx, sqlc.CreateSessionParams{
 		UserID:    uuidFromUserID(userID),
@@ -100,7 +92,6 @@ func (s *SessionStore) Create(ctx context.Context, userID domain.UserID, tokenHa
 	return nil
 }
 
-// Rotate atomically revokes a refresh token and inserts its replacement.
 func (s *SessionStore) Rotate(ctx context.Context, oldHash, newHash domain.TokenHash, expiresAt time.Time) (domain.UserID, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -121,8 +112,8 @@ func (s *SessionStore) Rotate(ctx context.Context, oldHash, newHash domain.Token
 	}
 
 	updated, err := queries.MarkSessionRotated(ctx, sqlc.MarkSessionRotatedParams{
-		TokenHash:       oldHash[:],
-		ReplacedByHash:  newHash[:],
+		TokenHash:      oldHash[:],
+		ReplacedByHash: newHash[:],
 	})
 	if err != nil {
 		return domain.UserID{}, fmt.Errorf("revoke old refresh session: %w", err)
@@ -147,7 +138,6 @@ func (s *SessionStore) Rotate(ctx context.Context, oldHash, newHash domain.Token
 	return domain.UserID(row.UserID), nil
 }
 
-// Revoke marks one existing refresh session as revoked.
 func (s *SessionStore) Revoke(ctx context.Context, tokenHash domain.TokenHash) error {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -179,7 +169,6 @@ func (s *SessionStore) Revoke(ctx context.Context, tokenHash domain.TokenHash) e
 	return nil
 }
 
-// Current loads the persisted Ed25519 key or creates the single key on first use.
 func (s *SessionStore) Current(ctx context.Context) (domain.AccessKey, error) {
 	s.keyMu.Lock()
 	defer s.keyMu.Unlock()

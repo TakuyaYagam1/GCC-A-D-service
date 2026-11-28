@@ -11,14 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// AuthService is the user and session boundary used by the HTTP handlers.
-type AuthService interface {
-	Register(context.Context, string, string) (domain.User, error)
-	Login(context.Context, string, string) (domain.Session, error)
-	Refresh(context.Context, string) (domain.Session, error)
-	Logout(context.Context, string) error
-	Authenticate(context.Context, string) (domain.Principal, error)
-	User(context.Context, domain.UserID) (domain.User, error)
+func (h *Handler) GetHealth(context.Context) (*api.HealthResponse, error) {
+	return &api.HealthResponse{Status: api.HealthResponseStatusOk}, nil
+}
+
+func (h *Handler) GetCurrentUser(ctx context.Context) (*api.User, error) {
+	principal, err := middleware.CurrentPrincipal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := h.auth.User(ctx, principal.UserID)
+	if err != nil {
+		return nil, err
+	}
+	response := apiUser(user)
+	return &response, nil
 }
 
 func (h *Handler) RegisterUser(ctx context.Context, request *api.RegisterUserRequest) (*api.User, error) {

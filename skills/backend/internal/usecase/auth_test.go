@@ -204,15 +204,7 @@ func newAuthFixture(t *testing.T) (*Auth, *memoryUsers, *memorySessions, *fakeCl
 		PublicKey:  privateKey.Public().(ed25519.PublicKey),
 	}}
 
-	auth, err := NewAuth(AuthDependencies{
-		Users:          users,
-		Sessions:       sessions,
-		AccessKeys:     keys,
-		Passwords:      testPasswordHasher{},
-		Clock:          clock,
-		Tokens:         &counterReader{},
-		AccessTokenTTL: 5 * time.Minute,
-	})
+	auth, err := NewAuth(users, sessions, keys, testPasswordHasher{}, clock, &counterReader{}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("NewAuth: %v", err)
 	}

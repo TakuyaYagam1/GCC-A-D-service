@@ -10,11 +10,11 @@ import (
 )
 
 type Config struct {
-	HTTPAddr           string
-	PostgresDSN        string
-	PortfolioRoot      string
-	AccessTokenTTL     time.Duration
-	ShutdownTimeout    time.Duration
+	HTTPAddr            string
+	PostgresDSN         string
+	PortfolioRoot       string
+	AccessTokenTTL      time.Duration
+	ShutdownTimeout     time.Duration
 	SessionCookieSecure bool
 }
 
@@ -34,7 +34,7 @@ func Load() (Config, error) {
 
 	httpAddr := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if httpAddr == "" {
-		httpAddr = ":8080"
+		httpAddr = ":8081"
 	}
 
 	sessionCookieSecure := false

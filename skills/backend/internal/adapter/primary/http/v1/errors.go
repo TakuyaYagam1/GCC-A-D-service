@@ -12,8 +12,6 @@ import (
 )
 
 var (
-	errNotImplemented   = errors.New("operation not implemented")
-	errUnauthorized    = errors.New("authentication required")
 	errNotFound         = errors.New("route not found")
 	errMethodNotAllowed = errors.New("method not allowed")
 )
@@ -32,7 +30,7 @@ func errorHandler(ctx context.Context, writer http.ResponseWriter, _ *http.Reque
 		writer.Header().Set(requestIDHeader, requestID)
 	}
 	writer.WriteHeader(status)
-	_ = json.NewEncoder(writer).Encode(response)
+	_ = json.NewEncoder(writer).Encode(&response)
 }
 
 func newError(ctx context.Context, err error) (int, api.Error) {
@@ -41,15 +39,11 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 	message := "internal server error"
 
 	switch {
-	case errors.Is(err, errNotImplemented):
-		status = http.StatusNotImplemented
-		code = "not_implemented"
-		message = "operation is not implemented"
 	case errors.Is(err, domain.ErrInvalidCredentials):
 		status = http.StatusUnauthorized
 		code = "invalid_credentials"
 		message = "invalid username or password"
-	case errors.Is(err, domain.ErrInvalidAccessToken), errors.Is(err, errUnauthorized), errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied):
+	case errors.Is(err, domain.ErrInvalidAccessToken), errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied):
 		status = http.StatusUnauthorized
 		code = "unauthorized"
 		message = "authentication required"
@@ -60,34 +54,52 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 	case errors.Is(err, domain.ErrInvalidUsername), errors.Is(err, domain.ErrInvalidPassword),
 		errors.Is(err, domain.ErrInvalidOrganizationName), errors.Is(err, domain.ErrInvalidOrgRole),
 		errors.Is(err, domain.ErrInvalidInvitationToken), errors.Is(err, domain.ErrInvalidCursor),
-		errors.Is(err, domain.ErrInvalidPageLimit):
+		errors.Is(err, domain.ErrInvalidPageLimit), errors.Is(err, domain.ErrInvalidQualificationSchema),
+		errors.Is(err, domain.ErrInvalidCredential), errors.Is(err, domain.ErrInvalidCredentialProof),
+		errors.Is(err, domain.ErrInvalidDisclosureBundle), errors.Is(err, domain.ErrInvalidPortfolioName),
+		errors.Is(err, domain.ErrInvalidHolderMessage), errors.Is(err, domain.ErrInvalidPortfolioPackage),
+		errors.Is(err, domain.ErrInvalidPortfolioSample), errors.Is(err, domain.ErrInvalidFederationKey),
+		errors.Is(err, domain.ErrInvalidFederationProof), errors.Is(err, domain.ErrInvalidPeerMessage),
+		errors.Is(err, domain.ErrInvalidPeerRequest), errors.Is(err, domain.ErrFederationKeyNotManaged),
+		errors.Is(err, domain.ErrInvalidVaultRecord), errors.Is(err, domain.ErrInvalidRecoveryCapsule):
 		status = http.StatusBadRequest
 		code = "validation_error"
 		message = "request validation failed"
-	case errors.Is(err, domain.ErrPermissionDenied):
+	case errors.Is(err, domain.ErrPermissionDenied), errors.Is(err, domain.ErrDisclosureUnauthorized),
+		errors.Is(err, domain.ErrInvalidEvidenceGrant), errors.Is(err, domain.ErrClaimNotPublic),
+		errors.Is(err, domain.ErrPortfolioPermissionDenied):
 		status = http.StatusForbidden
 		code = "forbidden"
-		message = "organization permission denied"
-	case errors.Is(err, domain.ErrInvitationExpired):
+		message = "permission denied"
+	case errors.Is(err, domain.ErrInvitationExpired), errors.Is(err, domain.ErrPeerRequestExpired):
 		status = http.StatusGone
-		code = "invitation_expired"
-		message = "invitation has expired"
+		code = "expired"
+		message = "resource has expired"
 	case errors.Is(err, domain.ErrInvitationUsed):
 		status = http.StatusConflict
 		code = "invitation_used"
 		message = "invitation has already been used"
 	case errors.Is(err, domain.ErrUsernameConflict), errors.Is(err, domain.ErrSessionConflict),
 		errors.Is(err, domain.ErrInvitationConflict), errors.Is(err, domain.ErrMembershipConflict),
-		errors.Is(err, domain.ErrOwnerRoleProtected):
+		errors.Is(err, domain.ErrOwnerRoleProtected), errors.Is(err, domain.ErrQualificationSchemaConflict),
+		errors.Is(err, domain.ErrFederationConflict):
 		status = http.StatusConflict
 		code = "conflict"
 		message = "request conflicts with existing state"
 	case errors.Is(err, domain.ErrUserNotFound), errors.Is(err, domain.ErrOrganizationNotFound),
 		errors.Is(err, domain.ErrMembershipNotFound), errors.Is(err, domain.ErrInvitationNotFound),
+		errors.Is(err, domain.ErrQualificationSchemaNotFound), errors.Is(err, domain.ErrCredentialNotFound),
+		errors.Is(err, domain.ErrClaimNotFound), errors.Is(err, domain.ErrPortfolioNotFound),
+		errors.Is(err, domain.ErrFederationKeyNotFound), errors.Is(err, domain.ErrPeerRequestNotFound),
+		errors.Is(err, domain.ErrFederationEdgeNotFound), errors.Is(err, domain.ErrVaultRecordNotFound),
 		errors.Is(err, errNotFound):
 		status = http.StatusNotFound
 		code = "not_found"
 		message = "resource not found"
+	case errors.Is(err, domain.ErrPreviewUnavailable):
+		status = http.StatusServiceUnavailable
+		code = "unavailable"
+		message = "service is temporarily unavailable"
 	case errors.Is(err, errMethodNotAllowed):
 		status = http.StatusMethodNotAllowed
 		code = "method_not_allowed"

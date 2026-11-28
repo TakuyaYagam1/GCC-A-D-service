@@ -2,13 +2,346 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Manage qualifications, credentials, portfolios, federation, and recovery records.">
     <title>Skills Service</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/main.js"></script>
   </head>
   <body>
+    <header class="topbar">
+      <a class="brand" href="/">Skills</a>
+      <div class="account">
+        <span id="user-label">Checking session</span>
+        <button class="quiet" id="session-refresh" type="button" hidden>Refresh session</button>
+        <button class="quiet" id="logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
     <main>
-      <h1>Skills Service</h1>
-      <p>Federation challenge service.</p>
+      <section id="auth-panel" class="panel auth-panel" hidden>
+        <p class="eyebrow">Skills exchange</p>
+        <h1 id="auth-heading">Sign in</h1>
+        <p id="auth-help">Use your account to manage credentials, portfolios, and recovery.</p>
+        <form id="auth-form" class="form-stack">
+          <label>Username
+            <input id="auth-username" name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" autocomplete="username" required>
+          </label>
+          <label>Password
+            <input id="auth-password" name="password" type="password" minlength="1" maxlength="128" autocomplete="current-password" required>
+          </label>
+          <button id="auth-submit" class="full" type="submit">Sign in</button>
+        </form>
+        <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
+        <button id="auth-toggle" class="auth-toggle" type="button">Create an account</button>
+      </section>
+
+      <section id="workspace" hidden>
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <div class="workspace-head">
+          <div>
+            <p class="eyebrow">Identity, credentials, recovery</p>
+            <h1>Skills service</h1>
+            <p class="muted">Organizations issue qualifications; holders manage portfolios and recovery access.</p>
+          </div>
+          <div class="account-card">
+            <label for="org-select">Active organization</label>
+            <select id="org-select" aria-label="Active organization">
+              <option value="">No organizations yet</option>
+            </select>
+            <div class="button-row">
+              <button id="org-reload" class="secondary" type="button">Refresh list</button>
+              <button id="org-more" class="secondary" type="button" hidden>Load more</button>
+            </div>
+            <details>
+              <summary>Current user</summary>
+              <pre id="user-output" class="result"></pre>
+            </details>
+          </div>
+        </div>
+
+        <div class="org-tools">
+          <section class="panel">
+            <div class="panel-head"><h2>Organizations</h2><span>MEMBERSHIP</span></div>
+            <form id="org-create-form" class="org-create">
+              <label class="visually-hidden" for="org-name">Organization name</label>
+              <input id="org-name" name="name" maxlength="128" placeholder="Organization name" required>
+              <button type="submit">Create</button>
+            </form>
+            <pre id="org-output" class="result" hidden></pre>
+            <form id="org-read-form" class="form-grid">
+              <label>Organization ID
+                <input name="organization_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read organization</button>
+            </form>
+            <pre id="org-read-output" class="result" hidden></pre>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Invitations and members</h2><span>ACCESS</span></div>
+            <form id="invite-create-form" class="form-grid">
+              <label>Invite as
+                <select name="role"><option value="member">Member</option><option value="issuer">Issuer</option></select>
+              </label>
+              <button type="submit">Create invitation</button>
+            </form>
+            <pre id="invite-output" class="result" hidden></pre>
+            <form id="invite-accept-form" class="form-grid">
+              <label>Invitation token
+                <input name="token" minlength="32" maxlength="256" autocomplete="off" required>
+              </label>
+              <button type="submit">Accept invitation</button>
+            </form>
+            <pre id="invite-accept-output" class="result" hidden></pre>
+            <div class="button-row"><button id="members-load" class="secondary" type="button">List members</button></div>
+            <pre id="members-output" class="result" hidden></pre>
+            <form id="member-role-form" class="form-grid">
+              <label>Member user ID
+                <input name="user_id" autocomplete="off" required>
+              </label>
+              <label>Role
+                <select name="role"><option value="member">Member</option><option value="issuer">Issuer</option></select>
+              </label>
+              <button type="submit">Change role</button>
+            </form>
+            <pre id="member-role-output" class="result" hidden></pre>
+          </section>
+        </div>
+
+        <div class="grid">
+          <section class="panel domain-panel">
+            <div class="panel-head"><h2>Qualifications</h2><span>SCHEMAS</span></div>
+            <form id="schema-create-form" class="form-stack">
+              <h3>Create qualification schema</h3>
+              <label>Name
+                <input name="name" maxlength="128" required>
+              </label>
+              <label>Claims JSON
+                <textarea name="claims" spellcheck="false" placeholder='[{"name":"level","value_type":"string","visibility":"public"}]' required></textarea>
+              </label>
+              <p class="help">Each claim has name, value_type (string, integer, boolean), and visibility (public or private).</p>
+              <button type="submit">Create schema</button>
+            </form>
+            <pre id="schema-output" class="result" hidden></pre>
+            <form id="schema-read-form" class="form-grid">
+              <label>Schema ID
+                <input id="schema-id-read" name="schema_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read schema</button>
+            </form>
+            <pre id="schema-read-output" class="result" hidden></pre>
+          </section>
+
+          <section class="panel domain-panel">
+            <div class="panel-head"><h2>Credentials and proofs</h2><span>ISSUANCE</span></div>
+            <form id="credential-create-form" class="form-stack">
+              <h3>Issue credential</h3>
+              <div class="form-grid">
+                <label>Schema ID
+                  <input id="credential-schema-id" name="schema_id" autocomplete="off" required>
+                </label>
+                <label>Holder user ID
+                  <input name="holder_id" autocomplete="off" required>
+                </label>
+              </div>
+              <label>Claim values JSON
+                <textarea name="claims" spellcheck="false" placeholder='{"level":"advanced"}' required></textarea>
+              </label>
+              <button type="submit">Issue credential</button>
+            </form>
+            <pre id="credential-output" class="result" hidden></pre>
+            <form id="credential-read-form" class="form-grid">
+              <label>Credential ID
+                <input id="credential-id-read" name="credential_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read public credential</button>
+            </form>
+            <pre id="credential-read-output" class="result" hidden></pre>
+            <form id="proof-form" class="form-grid">
+              <label>Credential ID
+                <input id="proof-credential-id" name="credential_id" autocomplete="off" required>
+              </label>
+              <label>Claim name
+                <input name="claim_name" pattern="[a-z][a-z0-9_]*" maxlength="64" required>
+              </label>
+              <label>Proof
+                <select name="proof_type"><option value="public">Public claim</option><option value="holder">Holder-only claim</option></select>
+              </label>
+              <button type="submit">Get proof</button>
+            </form>
+            <pre id="proof-output" class="result" hidden></pre>
+            <form id="grant-form" class="form-stack">
+              <h3>Evidence grant</h3>
+              <label>Credential ID
+                <input id="grant-credential-id" name="credential_id" autocomplete="off" required>
+              </label>
+              <label>Disclosure proofs JSON
+                <textarea name="proofs" spellcheck="false" placeholder='[{"credential_id":"...","claim_name":"...","value":"...","value_type":"string","index":0,"root":"...","siblings":[],"signature":"..."}]' required></textarea>
+              </label>
+              <button type="submit">Exchange proof bundle</button>
+            </form>
+            <pre id="grant-output" class="result" hidden></pre>
+            <form id="evidence-form" class="form-stack">
+              <h3>Read one private evidence value</h3>
+              <label>Credential ID
+                <input id="evidence-credential-id" name="credential_id" autocomplete="off" required>
+              </label>
+              <label>Evidence grant token
+                <input id="evidence-grant-token" name="grant_token" type="password" autocomplete="off" required>
+              </label>
+              <button type="submit">Read evidence</button>
+            </form>
+            <pre id="evidence-output" class="result" hidden></pre>
+          </section>
+
+          <section class="panel domain-panel">
+            <div class="panel-head"><h2>Portfolio</h2><span>HOLDER</span></div>
+            <form id="portfolio-create-form" class="form-stack">
+              <h3>Create portfolio</h3>
+              <label>Name
+                <input name="name" maxlength="128" required>
+              </label>
+              <label>Private holder message
+                <textarea name="holder_message" maxlength="4096" required></textarea>
+              </label>
+              <button type="submit">Create portfolio</button>
+            </form>
+            <pre id="portfolio-output" class="result" hidden></pre>
+            <form id="portfolio-read-form" class="form-grid">
+              <label>Portfolio ID
+                <input id="portfolio-id-read" name="portfolio_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read portfolio</button>
+            </form>
+            <pre id="portfolio-read-output" class="result" hidden></pre>
+            <form id="portfolio-private-form" class="form-grid">
+              <label>Portfolio ID
+                <input id="portfolio-id-private" name="portfolio_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read private message</button>
+            </form>
+            <pre id="portfolio-private-output" class="result" hidden></pre>
+            <form id="package-upload-form" class="form-stack">
+              <h3>Import TAR package</h3>
+              <label>Portfolio ID
+                <input id="portfolio-id-upload" name="portfolio_id" autocomplete="off" required>
+              </label>
+              <label>Archive, up to 1 MiB
+                <input name="archive" type="file" accept=".tar,application/x-tar" required>
+              </label>
+              <button type="submit">Upload package</button>
+            </form>
+            <pre id="package-output" class="result" hidden></pre>
+            <form id="preview-form" class="form-grid">
+              <label>Portfolio ID
+                <input id="portfolio-id-preview" name="portfolio_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Preview sample</button>
+            </form>
+            <pre id="preview-output" class="result" hidden></pre>
+          </section>
+
+          <section class="panel domain-panel">
+            <div class="panel-head"><h2>Federation</h2><span>PEERS</span></div>
+            <div class="button-row">
+              <form id="key-read-form"><button class="secondary" type="submit">Read public key</button></form>
+              <form id="key-create-form"><button type="submit">Create managed key</button></form>
+            </div>
+            <pre id="key-output" class="result" hidden></pre>
+            <form id="key-import-form" class="form-stack">
+              <h3>Import public key</h3>
+              <label>Key ID<input name="key_id" maxlength="128" required></label>
+              <label>Public key<input name="public_key" maxlength="512" required></label>
+              <label>Proof of possession<input name="proof_of_possession" maxlength="512" required></label>
+              <button type="submit">Import key</button>
+            </form>
+            <pre id="key-import-output" class="result" hidden></pre>
+            <form id="peer-create-form" class="form-grid">
+              <label>Peer organization ID
+                <input name="peer_organization_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Request federation</button>
+            </form>
+            <pre id="peer-create-output" class="result" hidden></pre>
+            <form id="peer-approve-form" class="form-stack">
+              <h3>Approve peer request</h3>
+              <label>Request ID
+                <input id="peer-request-id" name="request_id" autocomplete="off" required>
+              </label>
+              <label>Approving organization ID
+                <input id="approval-organization-id" name="organization_id" autocomplete="off" required>
+              </label>
+              <label>Signature (optional)
+                <input name="signature" maxlength="512" autocomplete="off">
+              </label>
+              <button type="submit">Approve request</button>
+            </form>
+            <pre id="peer-approve-output" class="result" hidden></pre>
+            <form id="edge-import-form" class="form-grid">
+              <label>Peer organization ID
+                <input name="peer_organization_id" autocomplete="off" required>
+              </label>
+              <label>Approval signature
+                <input name="signature" maxlength="512" required>
+              </label>
+              <button type="submit">Import peer relation</button>
+            </form>
+            <pre id="edge-import-output" class="result" hidden></pre>
+            <div class="button-row"><button id="edges-load" class="secondary" type="button">List federation edges</button></div>
+            <pre id="edges-output" class="result" hidden></pre>
+            <form id="recovery-promote-form" class="form-grid">
+              <label>Delegate organization ID
+                <input name="delegate_organization_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Promote for recovery</button>
+            </form>
+            <pre id="recovery-promote-output" class="result" hidden></pre>
+          </section>
+
+          <section class="panel domain-panel">
+            <div class="panel-head"><h2>Recovery vault</h2><span>RECORDS</span></div>
+            <form id="vault-create-form" class="form-stack">
+              <h3>Create vault record</h3>
+              <label>Qualification schema ID
+                <input id="vault-schema-id" name="schema_id" autocomplete="off" required>
+              </label>
+              <label>Private audit phrase
+                <input name="audit_phrase" type="password" minlength="1" maxlength="4096" autocomplete="off" required>
+              </label>
+              <button type="submit">Create record</button>
+            </form>
+            <pre id="vault-output" class="result" hidden></pre>
+            <form id="vault-read-form" class="form-grid">
+              <label>Record ID
+                <input id="vault-record-id-read" name="record_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Read record</button>
+            </form>
+            <pre id="vault-read-output" class="result" hidden></pre>
+            <form id="capsule-form" class="form-grid">
+              <label>Record ID
+                <input id="capsule-record-id" name="record_id" autocomplete="off" required>
+              </label>
+              <label>Delegate organization ID
+                <input name="delegate_organization_id" autocomplete="off" required>
+              </label>
+              <button type="submit">Create recovery capsule</button>
+            </form>
+            <pre id="capsule-output" class="result" hidden></pre>
+            <form id="recover-form" class="form-stack">
+              <h3>Recover record with capsule</h3>
+              <label>Record ID
+                <input id="recover-record-id" name="record_id" autocomplete="off" required>
+              </label>
+              <label>Recovery capsule JSON
+                <textarea id="recover-capsule" name="capsule" spellcheck="false" required></textarea>
+              </label>
+              <button type="submit">Recover record</button>
+            </form>
+            <pre id="recover-output" class="result" hidden></pre>
+          </section>
+        </div>
+      </section>
     </main>
   </body>
 </html>
