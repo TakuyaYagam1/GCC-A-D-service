@@ -8,7 +8,7 @@ info:
     in JSON. Refresh tokens are opaque, rotating cookies and are never access
     credentials.
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8081
 x-skills-limits:
   json_body_bytes: 131072
   portfolio_archive_bytes: 1048576
