@@ -69,7 +69,9 @@ p { line-height: 1.55; }
 .auth-panel { width: min(460px, 100%); margin: 8vh auto; padding: 28px; }
 .auth-panel > p { margin: 10px 0 22px; color: var(--muted); font-size: 12px; }
 .form-stack { display: grid; gap: 14px; }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.form-grid > label:only-of-type, .form-grid > label:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+.form-grid > button { grid-column: 1 / -1; width: 100%; }
 label { display: grid; gap: 6px; min-width: 0; color: #465653; font-size: 11px; font-weight: 750; }
 input, select, textarea {
   width: 100%;
@@ -103,10 +105,11 @@ button.secondary:hover { background: #eaf0ee; }
 button.quiet { min-height: 32px; border-color: rgba(245, 241, 229, .3); background: transparent; color: inherit; }
 button.quiet:hover { border-color: var(--gold); background: transparent; }
 button.full { width: 100%; }
+.panel button { min-height: 39px; }
 
 .organization-context {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 160px;
   align-items: end;
   gap: 10px;
   margin: 14px 0;
@@ -114,13 +117,16 @@ button.full { width: 100%; }
   border-bottom: 1px solid var(--line);
 }
 .organization-context label { grid-column: 1 / -1; }
-.org-create { display: flex; gap: 8px; margin-top: 12px; }
-.org-create input { flex: 1; }
-.org-create button { flex: none; }
+.org-create { display: grid; gap: 8px; margin-top: 12px; }
+.org-create button { width: 100%; }
 .org-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .org-tools > .panel { padding: 18px; }
 .org-tools form { margin-top: 12px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.button-row > button, .button-row > form { flex: 1 1 180px; }
+.button-row > form > button { width: 100%; }
+.organization-context .button-row { display: grid; grid-template-columns: 1fr; }
+.organization-context .button-row > button { width: 100%; }
 .view-stage { display: block; width: min(960px, 100%); margin: 0 auto; }
 .domain-panel { display: grid; gap: 15px; }
 .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 11px; border-bottom: 1px solid var(--line); }
