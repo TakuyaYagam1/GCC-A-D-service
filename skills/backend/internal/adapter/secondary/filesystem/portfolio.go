@@ -46,7 +46,10 @@ func New(root string, previewer Previewer) (*Store, error) {
 	if err := os.MkdirAll(absoluteRoot, 0o700); err != nil {
 		return nil, fmt.Errorf("create portfolio root: %w", err)
 	}
-	return &Store{root: absoluteRoot, previewer: previewer}, nil
+	return &Store{
+		root:      absoluteRoot,
+		previewer: previewer,
+	}, nil
 }
 
 func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.PortfolioID, message domain.HolderMessage) error {
@@ -66,7 +69,9 @@ func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.Portf
 	}
 	data, err := json.Marshal(struct {
 		HolderMessage string `json:"holder_message"`
-	}{HolderMessage: string(message)})
+	}{
+		HolderMessage: string(message),
+	})
 	if err != nil {
 		return fmt.Errorf("encode private recommendation: %w", err)
 	}
@@ -228,7 +233,13 @@ func (s *Store) replaceWorkspace(ctx context.Context, stage, workspace string) e
 }
 
 func extractArchive(ctx context.Context, workspace string, archive io.Reader) error {
-	limited := &io.LimitedReader{R: contextReader{ctx: ctx, reader: archive}, N: maxArchiveBytes + 1}
+	limited := &io.LimitedReader{
+		R: contextReader{
+			ctx:    ctx,
+			reader: archive,
+		},
+		N: maxArchiveBytes + 1,
+	}
 	reader := tar.NewReader(limited)
 	seen := make(map[string]struct{}, maxEntries)
 	var entryCount int
@@ -356,7 +367,7 @@ func ensureParents(root, name string) error {
 		return nil
 	}
 	current := root
-	for _, component := range strings.Split(parent, string(filepath.Separator)) {
+	for component := range strings.SplitSeq(parent, string(filepath.Separator)) {
 		current = filepath.Join(current, component)
 		if err := ensureDirectory(current); err != nil {
 			return err

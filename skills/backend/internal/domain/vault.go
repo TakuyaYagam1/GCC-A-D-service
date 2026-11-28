@@ -112,7 +112,11 @@ func NewCapsuleAuthorityKey(privateKey, publicKey []byte) (CapsuleAuthorityKey, 
 	return key, nil
 }
 
-func NewRecoveryCapsule(record VaultRecordMetadata, delegateOrganizationID OrgID, issuedAt, expiresAt time.Time) (RecoveryCapsule, error) {
+func NewRecoveryCapsule(
+	record VaultRecordMetadata,
+	delegateOrganizationID OrgID,
+	issuedAt, expiresAt time.Time,
+) (RecoveryCapsule, error) {
 	capsule := RecoveryCapsule{
 		RecordID:               record.ID,
 		OrganizationID:         record.OrganizationID,

@@ -33,7 +33,12 @@ type FeatureSet struct {
 
 var _ api.Handler = (*Handler)(nil)
 
-func NewHandler(auth *usecase.Auth, organizations *usecase.Organization, features FeatureSet, cookieSecure bool) *Handler {
+func NewHandler(
+	auth *usecase.Auth,
+	organizations *usecase.Organization,
+	features FeatureSet,
+	cookieSecure bool,
+) *Handler {
 	return &Handler{
 		auth:          auth,
 		organizations: organizations,
@@ -72,7 +77,9 @@ func NewServer(handler *Handler, security *middleware.SecurityHandler) (http.Han
 		request = request.WithContext(withRequestID(request.Context(), requestID))
 		bodyLimit := requestBodyLimit(request)
 		if request.ContentLength > bodyLimit {
-			errorHandler(request.Context(), writer, request, &http.MaxBytesError{Limit: bodyLimit})
+			errorHandler(request.Context(), writer, request, &http.MaxBytesError{
+				Limit: bodyLimit,
+			})
 			return
 		}
 		request.Body = http.MaxBytesReader(writer, request.Body, bodyLimit)

@@ -229,7 +229,10 @@ func NewCredentialSigningKey(privateKey, publicKey []byte) (CredentialSigningKey
 	if !ok || !bytes.Equal(derived, publicCopy) {
 		return CredentialSigningKey{}, ErrInvalidCredentialSigningKey
 	}
-	return CredentialSigningKey{PrivateKey: privateCopy, PublicKey: publicCopy}, nil
+	return CredentialSigningKey{
+		PrivateKey: privateCopy,
+		PublicKey:  publicCopy,
+	}, nil
 }
 
 func SignCredentialClaims(claims []CredentialClaim, privateKey ed25519.PrivateKey) (MerkleRoot, []byte, error) {
@@ -243,7 +246,12 @@ func SignCredentialClaims(claims []CredentialClaim, privateKey ed25519.PrivateKe
 	return root, ed25519.Sign(privateKey, root[:]), nil
 }
 
-func ValidateCredentialMaterial(claims []CredentialClaim, root MerkleRoot, publicKey ed25519.PublicKey, signature []byte) error {
+func ValidateCredentialMaterial(
+	claims []CredentialClaim,
+	root MerkleRoot,
+	publicKey ed25519.PublicKey,
+	signature []byte,
+) error {
 	if err := validateCredentialClaims(claims); err != nil {
 		return err
 	}

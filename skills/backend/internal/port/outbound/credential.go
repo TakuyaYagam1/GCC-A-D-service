@@ -14,7 +14,12 @@ type CredentialRepository interface {
 	Create(context.Context, domain.CredentialDraft) (domain.Credential, error)
 	Credential(context.Context, domain.CredentialID) (domain.Credential, error)
 	PublicProof(context.Context, domain.CredentialID, domain.ClaimName) (domain.CredentialProof, error)
-	HolderProof(context.Context, domain.UserID, domain.CredentialID, domain.ClaimName) (domain.CredentialProof, error)
+	HolderProof(
+		context.Context,
+		domain.UserID,
+		domain.CredentialID,
+		domain.ClaimName,
+	) (domain.CredentialProof, error)
 	IssuerPublicKey(context.Context, domain.CredentialID) (ed25519.PublicKey, error)
 	Evidence(context.Context, domain.CredentialID) (string, error)
 }
@@ -24,6 +29,16 @@ type CredentialSigningKeyStore interface {
 }
 
 type EvidenceGrantStore interface {
-	Issue(context.Context, domain.UserID, domain.CredentialID, time.Time) (domain.EvidenceGrant, error)
-	Consume(context.Context, domain.UserID, domain.CredentialID, domain.EvidenceGrant) error
+	Issue(
+		context.Context,
+		domain.UserID,
+		domain.CredentialID,
+		time.Time,
+	) (domain.EvidenceGrant, error)
+	Consume(
+		context.Context,
+		domain.UserID,
+		domain.CredentialID,
+		domain.EvidenceGrant,
+	) error
 }

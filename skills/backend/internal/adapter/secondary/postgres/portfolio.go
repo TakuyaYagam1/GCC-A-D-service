@@ -19,7 +19,9 @@ type PortfolioStore struct {
 }
 
 func NewPortfolioStore(pool *pgxpool.Pool) *PortfolioStore {
-	return &PortfolioStore{queries: sqlc.New(pool)}
+	return &PortfolioStore{
+		queries: sqlc.New(pool),
+	}
 }
 
 func (s *PortfolioStore) Create(ctx context.Context, ownerID domain.UserID, name domain.PortfolioName) (domain.Portfolio, error) {
@@ -44,7 +46,11 @@ func (s *PortfolioStore) ByID(ctx context.Context, id domain.PortfolioID) (domai
 	return portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time), nil
 }
 
-func portfolioFromRow(id, ownerID uuid.UUID, name string, createdAt time.Time) domain.Portfolio {
+func portfolioFromRow(
+	id, ownerID uuid.UUID,
+	name string,
+	createdAt time.Time,
+) domain.Portfolio {
 	return domain.Portfolio{
 		ID:          domain.PortfolioID(id),
 		OwnerUserID: domain.UserID(ownerID),

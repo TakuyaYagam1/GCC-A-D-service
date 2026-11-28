@@ -48,7 +48,10 @@ func (h *Handler) ListOrganizations(ctx context.Context, params api.ListOrganiza
 	for index, organization := range organizations {
 		items[index] = organizationToAPI(organization)
 	}
-	return &api.OrganizationList{Items: items, NextCursor: optionalCursor(nextCursor)}, nil
+	return &api.OrganizationList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
 }
 
 func (h *Handler) CreateInvitation(ctx context.Context, request *api.CreateInvitationRequest, params api.CreateInvitationParams) (*api.Invitation, error) {
@@ -100,7 +103,10 @@ func (h *Handler) ListMembers(ctx context.Context, params api.ListMembersParams)
 	for index, member := range members {
 		items[index] = memberToAPI(member)
 	}
-	return &api.MemberList{Items: items, NextCursor: optionalCursor(nextCursor)}, nil
+	return &api.MemberList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
 }
 
 func (h *Handler) UpdateMemberRole(ctx context.Context, request *api.UpdateMemberRoleRequest, params api.UpdateMemberRoleParams) (*api.Member, error) {

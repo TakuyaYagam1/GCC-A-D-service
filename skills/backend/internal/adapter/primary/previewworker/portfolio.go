@@ -41,7 +41,10 @@ func NewHandler(root string, timeout time.Duration) (*Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve portfolio root: %w", err)
 	}
-	return &Handler{root: absoluteRoot, timeout: timeout}, nil
+	return &Handler{
+		root:    absoluteRoot,
+		timeout: timeout,
+	}, nil
 }
 
 func Listen(socketPath string) (net.Listener, error) {
@@ -68,7 +71,9 @@ func Listen(socketPath string) (net.Listener, error) {
 }
 
 func (h *Handler) Serve(ctx context.Context, listener net.Listener) error {
-	stopClose := context.AfterFunc(ctx, func() { _ = listener.Close() })
+	stopClose := context.AfterFunc(ctx, func() {
+		_ = listener.Close()
+	})
 	defer stopClose()
 	for {
 		connection, err := listener.Accept()

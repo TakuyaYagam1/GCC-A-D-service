@@ -65,7 +65,10 @@ func (h *Handler) RecoverVaultRecord(ctx context.Context, request *api.RecoverVa
 	if err != nil {
 		return nil, err
 	}
-	return &api.RecoveredVaultRecord{RecordID: uuid.UUID(recovered.RecordID), AuditPhrase: recovered.AuditPhrase}, nil
+	return &api.RecoveredVaultRecord{
+		RecordID:    uuid.UUID(recovered.RecordID),
+		AuditPhrase: recovered.AuditPhrase,
+	}, nil
 }
 
 func vaultRecordToAPI(record domain.VaultRecordMetadata) api.VaultRecord {

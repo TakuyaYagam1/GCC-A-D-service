@@ -8,8 +8,18 @@ import (
 )
 
 type SessionStore interface {
-	Create(context.Context, domain.UserID, domain.TokenHash, time.Time) error
-	Rotate(context.Context, domain.TokenHash, domain.TokenHash, time.Time) (domain.UserID, error)
+	Create(
+		context.Context,
+		domain.UserID,
+		domain.TokenHash,
+		time.Time,
+	) error
+	Rotate(
+		context.Context,
+		domain.TokenHash,
+		domain.TokenHash,
+		time.Time,
+	) (domain.UserID, error)
 	Revoke(context.Context, domain.TokenHash) error
 }
 

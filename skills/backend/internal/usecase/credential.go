@@ -61,7 +61,13 @@ func (u *Credential) Initialize(ctx context.Context) error {
 	return nil
 }
 
-func (u *Credential) CreateSchema(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, name string, claims []domain.ClaimDefinition) (domain.QualificationSchema, error) {
+func (u *Credential) CreateSchema(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	name string,
+	claims []domain.ClaimDefinition,
+) (domain.QualificationSchema, error) {
 	if err := u.requireIssuer(ctx, organizationID, actorID); err != nil {
 		return domain.QualificationSchema{}, err
 	}
@@ -84,7 +90,14 @@ func (u *Credential) Schema(ctx context.Context, schemaID domain.QualificationSc
 	return schema, nil
 }
 
-func (u *Credential) IssueCredential(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, schemaID domain.QualificationSchemaID, holderID domain.UserID, values map[string]string) (domain.Credential, error) {
+func (u *Credential) IssueCredential(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	schemaID domain.QualificationSchemaID,
+	holderID domain.UserID,
+	values map[string]string,
+) (domain.Credential, error) {
 	if err := u.requireIssuer(ctx, organizationID, actorID); err != nil {
 		return domain.Credential{}, err
 	}
@@ -154,7 +167,12 @@ func (u *Credential) PublicProof(ctx context.Context, credentialID domain.Creden
 	return proof, nil
 }
 
-func (u *Credential) HolderProof(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, claimName domain.ClaimName) (domain.CredentialProof, error) {
+func (u *Credential) HolderProof(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	claimName domain.ClaimName,
+) (domain.CredentialProof, error) {
 	proof, err := u.credentials.HolderProof(ctx, userID, credentialID, claimName)
 	if err != nil {
 		return domain.CredentialProof{}, fmt.Errorf("load holder credential proof: %w", err)
@@ -165,7 +183,12 @@ func (u *Credential) HolderProof(ctx context.Context, userID domain.UserID, cred
 	return proof, nil
 }
 
-func (u *Credential) ExchangeEvidenceGrant(ctx context.Context, userID domain.UserID, targetID domain.CredentialID, proofs []domain.CredentialProof) (domain.EvidenceGrant, error) {
+func (u *Credential) ExchangeEvidenceGrant(
+	ctx context.Context,
+	userID domain.UserID,
+	targetID domain.CredentialID,
+	proofs []domain.CredentialProof,
+) (domain.EvidenceGrant, error) {
 	if len(proofs) == 0 || len(proofs) > domain.MaxDisclosureProofs || userID == (domain.UserID{}) || targetID == (domain.CredentialID{}) {
 		return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
 	}
@@ -207,8 +230,15 @@ func (u *Credential) ExchangeEvidenceGrant(ctx context.Context, userID domain.Us
 	return grant, nil
 }
 
-func (u *Credential) ReadEvidence(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, token string) (string, error) {
-	if err := u.grants.Consume(ctx, userID, credentialID, domain.EvidenceGrant{Token: token}); err != nil {
+func (u *Credential) ReadEvidence(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	token string,
+) (string, error) {
+	if err := u.grants.Consume(ctx, userID, credentialID, domain.EvidenceGrant{
+		Token: token,
+	}); err != nil {
 		return "", fmt.Errorf("consume evidence grant: %w", err)
 	}
 	evidence, err := u.credentials.Evidence(ctx, credentialID)

@@ -23,7 +23,9 @@ var (
 
 type Adapter struct{}
 
-func New() *Adapter { return &Adapter{} }
+func New() *Adapter {
+	return &Adapter{}
+}
 
 func (Adapter) Generate() (domain.BLSPrivateKey, domain.BLSPublicKey, domain.ProofOfPossession, error) {
 	var privateEncoding [bls12381.ScalarSize]byte
@@ -192,7 +194,12 @@ func signWithScalar(secret *bls12381.Scalar, message, dst []byte) (domain.BLSSig
 	return domain.BLSSignatureFromBytes(signature.BytesCompressed())
 }
 
-func verify(publicKey *bls12381.G1, message []byte, signature *bls12381.G2, dst []byte) error {
+func verify(
+	publicKey *bls12381.G1,
+	message []byte,
+	signature *bls12381.G2,
+	dst []byte,
+) error {
 	hashed := new(bls12381.G2)
 	hashed.Hash(message, dst)
 	left := bls12381.Pair(publicKey, hashed)

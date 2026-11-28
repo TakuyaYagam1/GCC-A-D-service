@@ -26,7 +26,12 @@ func NewPool(cfg config.Config) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-func NewApp(cfg config.Config, pool *pgxpool.Pool, handler http.Handler, initialize func(context.Context) error) (*App, error) {
+func NewApp(
+	cfg config.Config,
+	pool *pgxpool.Pool,
+	handler http.Handler,
+	initialize func(context.Context) error,
+) (*App, error) {
 	if pool == nil {
 		return nil, errors.New("PostgreSQL pool is required")
 	}

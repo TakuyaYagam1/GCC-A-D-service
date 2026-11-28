@@ -26,7 +26,13 @@ type Federation struct {
 	tokens        io.Reader
 }
 
-func NewFederation(organizations outbound.OrganizationRepository, repository outbound.FederationRepository, bls outbound.BLS, clock Clock, tokens io.Reader) *Federation {
+func NewFederation(
+	organizations outbound.OrganizationRepository,
+	repository outbound.FederationRepository,
+	bls outbound.BLS,
+	clock Clock,
+	tokens io.Reader,
+) *Federation {
 	return &Federation{
 		repository:    repository,
 		organizations: organizations,
@@ -68,7 +74,13 @@ func (u *Federation) CreateManagedFederationKey(ctx context.Context, actorID dom
 	return key, nil
 }
 
-func (u *Federation) ImportFederationKey(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, keyID string, publicKeyBytes, proofBytes []byte) (domain.OrganizationKey, error) {
+func (u *Federation) ImportFederationKey(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	keyID string,
+	publicKeyBytes, proofBytes []byte,
+) (domain.OrganizationKey, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return domain.OrganizationKey{}, err
 	}
@@ -106,7 +118,11 @@ func (u *Federation) GetOrganizationFederationKey(ctx context.Context, organizat
 	return u.getKey(ctx, organizationID)
 }
 
-func (u *Federation) CreatePeerRequest(ctx context.Context, actorID domain.UserID, organizationID, peerOrganizationID domain.OrgID) (domain.PeerRequest, error) {
+func (u *Federation) CreatePeerRequest(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID, peerOrganizationID domain.OrgID,
+) (domain.PeerRequest, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return domain.PeerRequest{}, err
 	}
@@ -141,7 +157,13 @@ func (u *Federation) CreatePeerRequest(ctx context.Context, actorID domain.UserI
 	return request, nil
 }
 
-func (u *Federation) ApprovePeerRequest(ctx context.Context, actorID domain.UserID, requestID domain.PeerRequestID, organizationID domain.OrgID, suppliedSignature *domain.BLSSignature) (domain.PeerRequest, error) {
+func (u *Federation) ApprovePeerRequest(
+	ctx context.Context,
+	actorID domain.UserID,
+	requestID domain.PeerRequestID,
+	organizationID domain.OrgID,
+	suppliedSignature *domain.BLSSignature,
+) (domain.PeerRequest, error) {
 	request, err := u.repository.GetPeerRequest(ctx, requestID)
 	if err != nil {
 		return domain.PeerRequest{}, fmt.Errorf("get peer request: %w", err)
@@ -175,7 +197,10 @@ func (u *Federation) ApprovePeerRequest(ctx context.Context, actorID domain.User
 	if err != nil {
 		return domain.PeerRequest{}, err
 	}
-	proposed := append(append([]domain.PeerApproval(nil), request.Approvals...), domain.PeerApproval{Participant: organizationID, Signature: signature})
+	proposed := append(append([]domain.PeerApproval(nil), request.Approvals...), domain.PeerApproval{
+		Participant: organizationID,
+		Signature:   signature,
+	})
 	if len(proposed) > 2 {
 		return domain.PeerRequest{}, domain.ErrInvalidPeerRequest
 	}
@@ -210,7 +235,12 @@ func (u *Federation) ApprovePeerRequest(ctx context.Context, actorID domain.User
 	return approved, nil
 }
 
-func (u *Federation) ImportPeerRelation(ctx context.Context, actorID domain.UserID, participantOrganizationID, peerOrganizationID domain.OrgID, attestation domain.PeerAttestation) (domain.FederationEdge, error) {
+func (u *Federation) ImportPeerRelation(
+	ctx context.Context,
+	actorID domain.UserID,
+	participantOrganizationID, peerOrganizationID domain.OrgID,
+	attestation domain.PeerAttestation,
+) (domain.FederationEdge, error) {
 	if participantOrganizationID == peerOrganizationID || (attestation.Message.Owner != participantOrganizationID && attestation.Message.Delegate != participantOrganizationID) || (attestation.Message.Owner != peerOrganizationID && attestation.Message.Delegate != peerOrganizationID) {
 		return domain.FederationEdge{}, domain.ErrInvalidPeerRequest
 	}
@@ -256,7 +286,13 @@ func (u *Federation) ImportPeerRelation(ctx context.Context, actorID domain.User
 	return edge, nil
 }
 
-func (u *Federation) ListFederationEdges(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, limit int, cursor string) ([]domain.FederationEdge, string, error) {
+func (u *Federation) ListFederationEdges(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.FederationEdge, string, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return nil, "", err
 	}
@@ -282,7 +318,11 @@ func (u *Federation) ListFederationEdges(ctx context.Context, actorID domain.Use
 	return items, nextCursor, nil
 }
 
-func (u *Federation) PromotePeerToRecovery(ctx context.Context, actorID domain.UserID, owner, delegate domain.OrgID) error {
+func (u *Federation) PromotePeerToRecovery(
+	ctx context.Context,
+	actorID domain.UserID,
+	owner, delegate domain.OrgID,
+) error {
 	if err := u.requireOwner(ctx, owner, actorID); err != nil {
 		return err
 	}
@@ -350,7 +390,12 @@ func (u *Federation) participantSignature(key domain.OrganizationKey, message []
 	return *supplied, nil
 }
 
-func (u *Federation) verifyRequestAggregate(ctx context.Context, request domain.PeerRequest, approvals []domain.PeerApproval, message []byte) error {
+func (u *Federation) verifyRequestAggregate(
+	ctx context.Context,
+	request domain.PeerRequest,
+	approvals []domain.PeerApproval,
+	message []byte,
+) error {
 	if len(approvals) != 2 {
 		return domain.ErrInvalidPeerRequest
 	}
@@ -396,14 +441,26 @@ func (u *Federation) verifyRequestAggregate(ctx context.Context, request domain.
 	return nil
 }
 
-func orderedPublicKeys(firstID domain.OrgID, firstKey domain.BLSPublicKey, secondID domain.OrgID, secondKey domain.BLSPublicKey) []domain.BLSPublicKey {
+func orderedPublicKeys(
+	firstID domain.OrgID,
+	firstKey domain.BLSPublicKey,
+	secondID domain.OrgID,
+	secondKey domain.BLSPublicKey,
+) []domain.BLSPublicKey {
 	if bytes.Compare(firstID[:], secondID[:]) <= 0 {
 		return []domain.BLSPublicKey{firstKey, secondKey}
 	}
 	return []domain.BLSPublicKey{secondKey, firstKey}
 }
 
-func orderedParticipantValues(firstID domain.OrgID, firstKey domain.BLSPublicKey, firstSignature domain.BLSSignature, secondID domain.OrgID, secondKey domain.BLSPublicKey, secondSignature domain.BLSSignature) ([]domain.BLSPublicKey, []domain.BLSSignature) {
+func orderedParticipantValues(
+	firstID domain.OrgID,
+	firstKey domain.BLSPublicKey,
+	firstSignature domain.BLSSignature,
+	secondID domain.OrgID,
+	secondKey domain.BLSPublicKey,
+	secondSignature domain.BLSSignature,
+) ([]domain.BLSPublicKey, []domain.BLSSignature) {
 	if bytes.Compare(firstID[:], secondID[:]) <= 0 {
 		return []domain.BLSPublicKey{firstKey, secondKey}, []domain.BLSSignature{firstSignature, secondSignature}
 	}

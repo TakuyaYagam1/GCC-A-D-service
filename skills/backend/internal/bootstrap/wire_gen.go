@@ -97,11 +97,24 @@ func provideTokens() io.Reader {
 	return rand.Reader
 }
 
-func provideAuth(cfg config.Config, users outbound.UserRepository, sessions outbound.SessionStore, keys outbound.AccessKeyStore, passwords outbound.PasswordHasher, clock usecase.Clock, tokens io.Reader) (*usecase.Auth, error) {
+func provideAuth(
+	cfg config.Config,
+	users outbound.UserRepository,
+	sessions outbound.SessionStore,
+	keys outbound.AccessKeyStore,
+	passwords outbound.PasswordHasher,
+	clock usecase.Clock,
+	tokens io.Reader,
+) (*usecase.Auth, error) {
 	return usecase.NewAuth(users, sessions, keys, passwords, clock, tokens, cfg.AccessTokenTTL)
 }
 
-func provideOrganization(organizations outbound.OrganizationRepository, invitations outbound.InvitationStore, clock usecase.Clock, tokens io.Reader) (*usecase.Organization, error) {
+func provideOrganization(
+	organizations outbound.OrganizationRepository,
+	invitations outbound.InvitationStore,
+	clock usecase.Clock,
+	tokens io.Reader,
+) (*usecase.Organization, error) {
 	return usecase.NewOrganization(organizations, invitations, clock, tokens)
 }
 
@@ -113,7 +126,15 @@ func providePortfolioFiles(cfg config.Config, preview *previewworker.Client) (*f
 	return filesystem.New(cfg.PortfolioRoot, preview)
 }
 
-func provideHandler(cfg config.Config, auth *usecase.Auth, organizations *usecase.Organization, credential *usecase.Credential, portfolio *usecase.Portfolio, federation *usecase.Federation, vault *usecase.Vault) *v1.Handler {
+func provideHandler(
+	cfg config.Config,
+	auth *usecase.Auth,
+	organizations *usecase.Organization,
+	credential *usecase.Credential,
+	portfolio *usecase.Portfolio,
+	federation *usecase.Federation,
+	vault *usecase.Vault,
+) *v1.Handler {
 	return v1.NewHandler(auth, organizations, v1.FeatureSet{
 		Credential: credential,
 		Portfolio:  portfolio,

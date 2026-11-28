@@ -34,7 +34,10 @@ func NewClient(socketPath string, timeout time.Duration) (*Client, error) {
 	if timeout <= 0 {
 		return nil, errors.New("preview worker timeout must be positive")
 	}
-	return &Client{socketPath: socketPath, timeout: timeout}, nil
+	return &Client{
+		socketPath: socketPath,
+		timeout:    timeout,
+	}, nil
 }
 
 func (c *Client) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMessage, error) {
@@ -43,7 +46,9 @@ func (c *Client) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMe
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	connection, err := (&net.Dialer{Timeout: c.timeout}).DialContext(requestCtx, "unix", c.socketPath)
+	connection, err := (&net.Dialer{
+		Timeout: c.timeout,
+	}).DialContext(requestCtx, "unix", c.socketPath)
 	if err != nil {
 		return nil, previewError(requestCtx, err)
 	}
@@ -57,7 +62,9 @@ func (c *Client) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMe
 			return nil, previewError(requestCtx, err)
 		}
 	}
-	stopClose := context.AfterFunc(requestCtx, func() { _ = unixConnection.Close() })
+	stopClose := context.AfterFunc(requestCtx, func() {
+		_ = unixConnection.Close()
+	})
 	defer stopClose()
 
 	var request [requestHeaderSize + portfolioIDSize]byte

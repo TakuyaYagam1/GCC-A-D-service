@@ -12,7 +12,9 @@ import (
 )
 
 func (h *Handler) GetHealth(context.Context) (*api.HealthResponse, error) {
-	return &api.HealthResponse{Status: api.HealthResponseStatusOk}, nil
+	return &api.HealthResponse{
+		Status: api.HealthResponseStatusOk,
+	}, nil
 }
 
 func (h *Handler) GetCurrentUser(ctx context.Context) (*api.User, error) {
@@ -100,5 +102,8 @@ func (h *Handler) sessionCookie(value string, expires time.Time, maxAge int) *ht
 }
 
 func apiUser(user domain.User) api.User {
-	return api.User{ID: uuid.UUID(user.ID), Username: string(user.Username)}
+	return api.User{
+		ID:       uuid.UUID(user.ID),
+		Username: string(user.Username),
+	}
 }

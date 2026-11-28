@@ -25,7 +25,9 @@ type UserStore struct {
 }
 
 func NewUserStore(pool *pgxpool.Pool) *UserStore {
-	return &UserStore{queries: sqlc.New(pool)}
+	return &UserStore{
+		queries: sqlc.New(pool),
+	}
 }
 
 type SessionStore struct {
@@ -37,7 +39,10 @@ type SessionStore struct {
 }
 
 func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
-	return &SessionStore{pool: pool, queries: sqlc.New(pool)}
+	return &SessionStore{
+		pool:    pool,
+		queries: sqlc.New(pool),
+	}
 }
 
 func (s *UserStore) Create(ctx context.Context, username domain.Username, passwordHash domain.PasswordHash) (domain.User, error) {
@@ -77,11 +82,19 @@ func (s *UserStore) ByID(ctx context.Context, id domain.UserID) (domain.User, er
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
-func (s *SessionStore) Create(ctx context.Context, userID domain.UserID, tokenHash domain.TokenHash, expiresAt time.Time) error {
+func (s *SessionStore) Create(
+	ctx context.Context,
+	userID domain.UserID,
+	tokenHash domain.TokenHash,
+	expiresAt time.Time,
+) error {
 	if err := s.queries.CreateSession(ctx, sqlc.CreateSessionParams{
 		UserID:    uuidFromUserID(userID),
 		TokenHash: tokenHash[:],
-		ExpiresAt: pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		ExpiresAt: pgtype.Timestamptz{
+			Time:  expiresAt,
+			Valid: true,
+		},
 	}); err != nil {
 		var postgresError *pgconn.PgError
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" {
@@ -92,12 +105,18 @@ func (s *SessionStore) Create(ctx context.Context, userID domain.UserID, tokenHa
 	return nil
 }
 
-func (s *SessionStore) Rotate(ctx context.Context, oldHash, newHash domain.TokenHash, expiresAt time.Time) (domain.UserID, error) {
+func (s *SessionStore) Rotate(
+	ctx context.Context,
+	oldHash, newHash domain.TokenHash,
+	expiresAt time.Time,
+) (domain.UserID, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return domain.UserID{}, fmt.Errorf("begin refresh rotation: %w", err)
 	}
-	defer func() { _ = transaction.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = transaction.Rollback(context.WithoutCancel(ctx))
+	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.GetSessionForUpdate(ctx, oldHash[:])
@@ -124,7 +143,10 @@ func (s *SessionStore) Rotate(ctx context.Context, oldHash, newHash domain.Token
 	if err := queries.CreateSession(ctx, sqlc.CreateSessionParams{
 		UserID:    row.UserID,
 		TokenHash: newHash[:],
-		ExpiresAt: pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		ExpiresAt: pgtype.Timestamptz{
+			Time:  expiresAt,
+			Valid: true,
+		},
 	}); err != nil {
 		var postgresError *pgconn.PgError
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" {
@@ -143,7 +165,9 @@ func (s *SessionStore) Revoke(ctx context.Context, tokenHash domain.TokenHash) e
 	if err != nil {
 		return fmt.Errorf("begin refresh revocation: %w", err)
 	}
-	defer func() { _ = transaction.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = transaction.Rollback(context.WithoutCancel(ctx))
+	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.GetSessionForUpdate(ctx, tokenHash[:])
@@ -221,10 +245,17 @@ func accessKeyFromBytes(privateValue, publicValue []byte) (domain.AccessKey, err
 	if !ok || subtle.ConstantTimeCompare(derived, publicKey) != 1 {
 		return domain.AccessKey{}, errors.New("persisted Ed25519 key pair does not match")
 	}
-	return domain.AccessKey{PrivateKey: privateKey, PublicKey: publicKey}, nil
+	return domain.AccessKey{
+		PrivateKey: privateKey,
+		PublicKey:  publicKey,
+	}, nil
 }
 
-func userFromRow(id uuid.UUID, username, passwordHash string, createdAt time.Time) domain.User {
+func userFromRow(
+	id uuid.UUID,
+	username, passwordHash string,
+	createdAt time.Time,
+) domain.User {
 	return domain.User{
 		ID:           domain.UserID(id),
 		Username:     domain.Username(username),

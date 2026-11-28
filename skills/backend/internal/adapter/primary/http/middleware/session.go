@@ -20,7 +20,9 @@ type SecurityHandler struct {
 }
 
 func NewSecurityHandler(auth Authenticator) *SecurityHandler {
-	return &SecurityHandler{auth: auth}
+	return &SecurityHandler{
+		auth: auth,
+	}
 }
 
 func (s *SecurityHandler) HandleAccessToken(ctx context.Context, _ api.OperationName, token api.AccessToken) (context.Context, error) {

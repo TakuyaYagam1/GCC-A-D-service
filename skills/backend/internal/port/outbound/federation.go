@@ -20,10 +20,20 @@ type FederationRepository interface {
 	GetKey(context.Context, domain.OrgID) (domain.OrganizationKey, error)
 	CreatePeerRequest(context.Context, domain.PeerRequest) error
 	GetPeerRequest(context.Context, domain.PeerRequestID) (domain.PeerRequest, error)
-	AddPeerApproval(context.Context, domain.PeerRequestID, domain.OrgID, domain.BLSSignature) (domain.PeerRequest, error)
+	AddPeerApproval(
+		context.Context,
+		domain.PeerRequestID,
+		domain.OrgID,
+		domain.BLSSignature,
+	) (domain.PeerRequest, error)
 	CreateEdge(context.Context, domain.FederationEdge) error
 	CreateImportedEdge(context.Context, domain.FederationEdge) error
-	ListEdges(context.Context, domain.OrgID, *domain.OrgID, int) ([]domain.FederationEdge, bool, error)
+	ListEdges(
+		context.Context,
+		domain.OrgID,
+		*domain.OrgID,
+		int,
+	) ([]domain.FederationEdge, bool, error)
 	Promote(context.Context, domain.OrgID, domain.OrgID) error
 	AllowsRecovery(context.Context, domain.OrgID, domain.OrgID) (bool, error)
 }

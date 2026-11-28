@@ -40,7 +40,15 @@ type Auth struct {
 	accessTokenTTL time.Duration
 }
 
-func NewAuth(users outbound.UserRepository, sessions outbound.SessionStore, accessKeys outbound.AccessKeyStore, passwords outbound.PasswordHasher, clock Clock, tokens io.Reader, accessTokenTTL time.Duration) (*Auth, error) {
+func NewAuth(
+	users outbound.UserRepository,
+	sessions outbound.SessionStore,
+	accessKeys outbound.AccessKeyStore,
+	passwords outbound.PasswordHasher,
+	clock Clock,
+	tokens io.Reader,
+	accessTokenTTL time.Duration,
+) (*Auth, error) {
 	if users == nil || sessions == nil || accessKeys == nil || passwords == nil || clock == nil || tokens == nil {
 		return nil, errors.New("authentication dependencies are required")
 	}
@@ -260,15 +268,20 @@ func (a *Auth) randomBytes(size int) ([]byte, error) {
 	return value, nil
 }
 
-func (a *Auth) signAccessToken(userID domain.UserID, key domain.AccessKey, issuedAt time.Time, jti string) (string, time.Time, error) {
+func (a *Auth) signAccessToken(
+	userID domain.UserID,
+	key domain.AccessKey,
+	issuedAt time.Time,
+	jti string,
+) (string, time.Time, error) {
 	expiresAt := issuedAt.Add(a.accessTokenTTL)
-	claims := accessClaims{RegisteredClaims: jwt.RegisteredClaims{
+	claims := accessClaims{
 		Issuer:    accessTokenIssuer,
 		Subject:   userID.String(),
 		IssuedAt:  jwt.NewNumericDate(issuedAt),
 		ExpiresAt: jwt.NewNumericDate(expiresAt),
 		ID:        jti,
-	}}
+	}
 	accessToken := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
 	accessToken.Header["typ"] = "JWT"
 	signed, err := accessToken.SignedString(key.PrivateKey)
@@ -286,7 +299,9 @@ func (a *Auth) parseAccessToken(value string, publicKey ed25519.PublicKey) (doma
 		jwt.WithIssuer(accessTokenIssuer),
 		jwt.WithIssuedAt(),
 		jwt.WithExpirationRequired(),
-		jwt.WithTimeFunc(func() time.Time { return now }),
+		jwt.WithTimeFunc(func() time.Time {
+			return now
+		}),
 	)
 	token, err := parser.ParseWithClaims(value, &claims, func(token *jwt.Token) (any, error) {
 		if token.Method.Alg() != jwt.SigningMethodEdDSA.Alg() || len(token.Header) != 2 || token.Header["typ"] != "JWT" {
@@ -313,7 +328,9 @@ func (a *Auth) parseAccessToken(value string, publicKey ed25519.PublicKey) (doma
 	if err != nil || len(jti) != accessTokenIDBytes || base64.RawURLEncoding.EncodeToString(jti) != claims.ID {
 		return domain.Principal{}, domain.ErrInvalidAccessToken
 	}
-	return domain.Principal{UserID: userID}, nil
+	return domain.Principal{
+		UserID: userID,
+	}, nil
 }
 
 func hashRefreshToken(value string) (domain.TokenHash, error) {
@@ -355,7 +372,13 @@ func validateAccessClaimFields(value []byte) error {
 	if err != nil || opening != json.Delim('{') {
 		return domain.ErrInvalidAccessToken
 	}
-	allowed := map[string]struct{}{"sub": {}, "iat": {}, "exp": {}, "iss": {}, "jti": {}}
+	allowed := map[string]struct{}{
+		"sub": {},
+		"iat": {},
+		"exp": {},
+		"iss": {},
+		"jti": {},
+	}
 	seen := make(map[string]struct{}, len(allowed))
 	for decoder.More() {
 		keyToken, err := decoder.Token()

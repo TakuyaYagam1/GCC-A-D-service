@@ -115,7 +115,9 @@ func (h *Handler) ListFederationEdges(ctx context.Context, params api.ListFedera
 	if err != nil {
 		return nil, err
 	}
-	result := &api.FederationEdgeList{Items: make([]api.FederationEdge, 0, len(edges))}
+	result := &api.FederationEdgeList{
+		Items: make([]api.FederationEdge, 0, len(edges)),
+	}
 	for _, edge := range edges {
 		result.Items = append(result.Items, apiFederationEdge(edge))
 	}

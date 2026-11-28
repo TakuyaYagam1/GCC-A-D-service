@@ -18,10 +18,18 @@ var (
 
 func (h *Handler) NewError(ctx context.Context, err error) *api.ErrorStatusCode {
 	status, response := newError(ctx, err)
-	return &api.ErrorStatusCode{StatusCode: status, Response: response}
+	return &api.ErrorStatusCode{
+		StatusCode: status,
+		Response:   response,
+	}
 }
 
-func errorHandler(ctx context.Context, writer http.ResponseWriter, _ *http.Request, err error) {
+func errorHandler(
+	ctx context.Context,
+	writer http.ResponseWriter,
+	_ *http.Request,
+	err error,
+) {
 	status, response := newError(ctx, err)
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("Cache-Control", "no-store")

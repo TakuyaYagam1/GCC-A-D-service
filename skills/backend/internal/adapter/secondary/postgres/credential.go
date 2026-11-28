@@ -34,7 +34,11 @@ type CredentialStore struct {
 }
 
 func NewCredentialStore(pool *pgxpool.Pool) *CredentialStore {
-	return &CredentialStore{pool: pool, queries: sqlc.New(pool), tokens: rand.Reader}
+	return &CredentialStore{
+		pool:    pool,
+		queries: sqlc.New(pool),
+		tokens:  rand.Reader,
+	}
 }
 
 func (s *CredentialStore) Current(ctx context.Context) (domain.CredentialSigningKey, error) {
@@ -102,7 +106,9 @@ func (s *CredentialStore) Create(ctx context.Context, draft domain.CredentialDra
 	if err != nil {
 		return domain.Credential{}, fmt.Errorf("begin credential creation: %w", err)
 	}
-	defer func() { _ = transaction.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = transaction.Rollback(context.WithoutCancel(ctx))
+	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.CreateCredential(ctx, sqlc.CreateCredentialParams{
@@ -112,7 +118,10 @@ func (s *CredentialStore) Create(ctx context.Context, draft domain.CredentialDra
 		MerkleRoot:           draft.MerkleRoot[:],
 		IssuerPublicKey:      []byte(draft.IssuerPublicKey),
 		Signature:            draft.Signature,
-		IssuedAt:             pgtype.Timestamptz{Time: draft.IssuedAt, Valid: true},
+		IssuedAt: pgtype.Timestamptz{
+			Time:  draft.IssuedAt,
+			Valid: true,
+		},
 	})
 	if err != nil {
 		return domain.Credential{}, fmt.Errorf("insert credential metadata: %w", err)
@@ -181,7 +190,12 @@ func (s *CredentialStore) PublicProof(ctx context.Context, credentialID domain.C
 	return credentialProofByIndex(credential, claimName)
 }
 
-func (s *CredentialStore) HolderProof(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, claimName domain.ClaimName) (domain.CredentialProof, error) {
+func (s *CredentialStore) HolderProof(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	claimName domain.ClaimName,
+) (domain.CredentialProof, error) {
 	rows, err := s.queries.GetHolderCredentialProof(ctx, sqlc.GetHolderCredentialProofParams{
 		HolderUserID: uuid.UUID(userID),
 		ID:           uuid.UUID(credentialID),
@@ -225,7 +239,12 @@ func (s *CredentialStore) Evidence(ctx context.Context, credentialID domain.Cred
 	return value, nil
 }
 
-func (s *CredentialStore) Issue(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, expiresAt time.Time) (domain.EvidenceGrant, error) {
+func (s *CredentialStore) Issue(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	expiresAt time.Time,
+) (domain.EvidenceGrant, error) {
 	if uuid.UUID(userID) == uuid.Nil || uuid.UUID(credentialID) == uuid.Nil {
 		return domain.EvidenceGrant{}, domain.ErrInvalidEvidenceGrant
 	}
@@ -243,15 +262,31 @@ func (s *CredentialStore) Issue(ctx context.Context, userID domain.UserID, crede
 		TokenHash:    tokenHash[:],
 		UserID:       uuid.UUID(userID),
 		CredentialID: uuid.UUID(credentialID),
-		CreatedAt:    pgtype.Timestamptz{Time: createdAt, Valid: true},
-		ExpiresAt:    pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		CreatedAt: pgtype.Timestamptz{
+			Time:  createdAt,
+			Valid: true,
+		},
+		ExpiresAt: pgtype.Timestamptz{
+			Time:  expiresAt,
+			Valid: true,
+		},
 	}); err != nil {
 		return domain.EvidenceGrant{}, fmt.Errorf("persist evidence grant: %w", err)
 	}
-	return domain.EvidenceGrant{Token: token, UserID: userID, CredentialID: credentialID, ExpiresAt: expiresAt}, nil
+	return domain.EvidenceGrant{
+		Token:        token,
+		UserID:       userID,
+		CredentialID: credentialID,
+		ExpiresAt:    expiresAt,
+	}, nil
 }
 
-func (s *CredentialStore) Consume(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, grant domain.EvidenceGrant) error {
+func (s *CredentialStore) Consume(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	grant domain.EvidenceGrant,
+) error {
 	tokenHash, err := evidenceGrantTokenHash(grant.Token)
 	if err != nil {
 		return domain.ErrInvalidEvidenceGrant
@@ -302,7 +337,12 @@ func credentialProofByIndex(credential domain.Credential, claimName domain.Claim
 	return domain.CredentialProof{}, domain.ErrClaimNotFound
 }
 
-func credentialFromFields(id, schemaID, organizationID, holderID uuid.UUID, root, publicKey, signature []byte, issuedAt time.Time, claims []domain.CredentialClaim) (domain.Credential, error) {
+func credentialFromFields(
+	id, schemaID, organizationID, holderID uuid.UUID,
+	root, publicKey, signature []byte,
+	issuedAt time.Time,
+	claims []domain.CredentialClaim,
+) (domain.Credential, error) {
 	if id == uuid.Nil || schemaID == uuid.Nil || organizationID == uuid.Nil || holderID == uuid.Nil ||
 		issuedAt.IsZero() || len(root) != len(domain.MerkleRoot{}) {
 		return domain.Credential{}, domain.ErrInvalidCredential
@@ -326,13 +366,19 @@ func credentialFromFields(id, schemaID, organizationID, holderID uuid.UUID, root
 	return credential, nil
 }
 
-func credentialClaimFromFields(index int, claimIndex int16, name, valueType, visibility, value string) (domain.CredentialClaim, error) {
+func credentialClaimFromFields(
+	index int,
+	claimIndex int16,
+	name, valueType, visibility, value string,
+) (domain.CredentialClaim, error) {
 	if index < 0 || index >= domain.CredentialClaimCount || claimIndex != int16(index) {
 		return domain.CredentialClaim{}, domain.ErrInvalidCredential
 	}
 	return domain.CredentialClaim{
-		Name: domain.ClaimName(name), Value: value,
-		ValueType: domain.ClaimValueType(valueType), Visibility: domain.ClaimVisibility(visibility),
+		Name:       domain.ClaimName(name),
+		Value:      value,
+		ValueType:  domain.ClaimValueType(valueType),
+		Visibility: domain.ClaimVisibility(visibility),
 	}, nil
 }
 
@@ -390,7 +436,12 @@ func (s *CredentialStore) publicProofNotFound(ctx context.Context, credentialID 
 	return domain.CredentialProof{}, domain.ErrClaimNotFound
 }
 
-func (s *CredentialStore) holderProofNotFound(ctx context.Context, userID domain.UserID, credentialID domain.CredentialID, claimName domain.ClaimName) (domain.CredentialProof, error) {
+func (s *CredentialStore) holderProofNotFound(
+	ctx context.Context,
+	userID domain.UserID,
+	credentialID domain.CredentialID,
+	claimName domain.ClaimName,
+) (domain.CredentialProof, error) {
 	credential, err := s.Credential(ctx, credentialID)
 	if err != nil {
 		return domain.CredentialProof{}, err
@@ -406,7 +457,12 @@ func (s *CredentialStore) holderProofNotFound(ctx context.Context, userID domain
 	return domain.CredentialProof{}, domain.ErrClaimNotFound
 }
 
-func qualificationSchemaFromRow(id, organizationID uuid.UUID, name string, claimsJSON []byte, createdAt time.Time) (domain.QualificationSchema, error) {
+func qualificationSchemaFromRow(
+	id, organizationID uuid.UUID,
+	name string,
+	claimsJSON []byte,
+	createdAt time.Time,
+) (domain.QualificationSchema, error) {
 	var claims []domain.ClaimDefinition
 	if err := json.Unmarshal(claimsJSON, &claims); err != nil {
 		return domain.QualificationSchema{}, fmt.Errorf("decode qualification schema claims: %w", err)

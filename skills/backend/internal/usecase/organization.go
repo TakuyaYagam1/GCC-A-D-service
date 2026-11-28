@@ -26,7 +26,12 @@ type Organization struct {
 	tokens        io.Reader
 }
 
-func NewOrganization(organizations outbound.OrganizationRepository, invitations outbound.InvitationStore, clock Clock, tokens io.Reader) (*Organization, error) {
+func NewOrganization(
+	organizations outbound.OrganizationRepository,
+	invitations outbound.InvitationStore,
+	clock Clock,
+	tokens io.Reader,
+) (*Organization, error) {
 	if organizations == nil || invitations == nil || clock == nil || tokens == nil {
 		return nil, errors.New("organization dependencies are required")
 	}
@@ -58,7 +63,12 @@ func (u *Organization) GetOrganization(ctx context.Context, userID domain.UserID
 	return organization, nil
 }
 
-func (u *Organization) ListOrganizations(ctx context.Context, userID domain.UserID, limit int, cursor string) ([]domain.Organization, string, error) {
+func (u *Organization) ListOrganizations(
+	ctx context.Context,
+	userID domain.UserID,
+	limit int,
+	cursor string,
+) ([]domain.Organization, string, error) {
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
@@ -83,7 +93,12 @@ func (u *Organization) ListOrganizations(ctx context.Context, userID domain.User
 	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
 }
 
-func (u *Organization) CreateInvitation(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, role domain.OrgRole) (domain.Invitation, error) {
+func (u *Organization) CreateInvitation(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	role domain.OrgRole,
+) (domain.Invitation, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
 	if err != nil {
 		return domain.Invitation{}, err
@@ -133,7 +148,13 @@ func (u *Organization) AcceptInvitation(ctx context.Context, userID domain.UserI
 	}, nil
 }
 
-func (u *Organization) ListMembers(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, limit int, cursor string) ([]domain.Member, string, error) {
+func (u *Organization) ListMembers(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.Member, string, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return nil, "", err
 	}
@@ -161,7 +182,13 @@ func (u *Organization) ListMembers(ctx context.Context, actorID domain.UserID, o
 	return items, domain.EncodeMemberCursor(items[len(items)-1].UserID), nil
 }
 
-func (u *Organization) UpdateMemberRole(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, targetID domain.UserID, role domain.OrgRole) (domain.Member, error) {
+func (u *Organization) UpdateMemberRole(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	targetID domain.UserID,
+	role domain.OrgRole,
+) (domain.Member, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
 	if err != nil {
 		return domain.Member{}, err

@@ -53,7 +53,9 @@ func (h *Handler) ReadPortfolioPrivate(ctx context.Context, params api.ReadPortf
 	if err != nil {
 		return nil, err
 	}
-	return &api.PortfolioPrivate{HolderMessage: string(message)}, nil
+	return &api.PortfolioPrivate{
+		HolderMessage: string(message),
+	}, nil
 }
 
 func (h *Handler) ImportPortfolioPackage(ctx context.Context, request *api.PortfolioPackageUploadMultipart, params api.ImportPortfolioPackageParams) (*api.PortfolioPackage, error) {
@@ -66,7 +68,10 @@ func (h *Handler) ImportPortfolioPackage(ctx context.Context, request *api.Portf
 	if err := h.features.Portfolio.ImportPortfolioPackage(requestCtx, userID, domain.PortfolioID(params.PortfolioID), request.Archive.File); err != nil {
 		return nil, err
 	}
-	return &api.PortfolioPackage{PortfolioID: params.PortfolioID, ImportedAt: time.Now().UTC()}, nil
+	return &api.PortfolioPackage{
+		PortfolioID: params.PortfolioID,
+		ImportedAt:  time.Now().UTC(),
+	}, nil
 }
 
 func (h *Handler) PreviewPortfolioPackage(ctx context.Context, params api.PreviewPortfolioPackageParams) (*api.PortfolioPreview, error) {
@@ -84,7 +89,9 @@ func (h *Handler) PreviewPortfolioPackage(ctx context.Context, params api.Previe
 	if err := json.Unmarshal(preview, &sample); err != nil {
 		return nil, fmt.Errorf("decode portfolio preview: %w", err)
 	}
-	return &api.PortfolioPreview{Sample: sample}, nil
+	return &api.PortfolioPreview{
+		Sample: sample,
+	}, nil
 }
 
 func portfolioToAPI(portfolio domain.Portfolio) api.Portfolio {

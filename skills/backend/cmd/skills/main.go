@@ -107,7 +107,9 @@ func migrate(ctx context.Context, action, dsn string) error {
 		_ = database.Close()
 		return fmt.Errorf("configure PostgreSQL migrations: %w", err)
 	}
-	defer func() { _ = provider.Close() }()
+	defer func() {
+		_ = provider.Close()
+	}()
 
 	if action == "up" {
 		_, err = provider.Up(ctx)

@@ -16,10 +16,17 @@ type Portfolio struct {
 }
 
 func NewPortfolio(repository outbound.PortfolioRepository, files outbound.PortfolioFiles) *Portfolio {
-	return &Portfolio{repository: repository, files: files}
+	return &Portfolio{
+		repository: repository,
+		files:      files,
+	}
 }
 
-func (u *Portfolio) CreatePortfolio(ctx context.Context, ownerID domain.UserID, name, message string) (domain.Portfolio, error) {
+func (u *Portfolio) CreatePortfolio(
+	ctx context.Context,
+	ownerID domain.UserID,
+	name, message string,
+) (domain.Portfolio, error) {
 	portfolioName, err := domain.NormalizePortfolioName(name)
 	if err != nil {
 		return domain.Portfolio{}, err
@@ -57,7 +64,12 @@ func (u *Portfolio) ReadPortfolioPrivate(ctx context.Context, userID domain.User
 	return message, nil
 }
 
-func (u *Portfolio) ImportPortfolioPackage(ctx context.Context, userID domain.UserID, portfolioID domain.PortfolioID, archive io.Reader) error {
+func (u *Portfolio) ImportPortfolioPackage(
+	ctx context.Context,
+	userID domain.UserID,
+	portfolioID domain.PortfolioID,
+	archive io.Reader,
+) error {
 	if err := u.requireOwner(ctx, userID, portfolioID); err != nil {
 		return err
 	}

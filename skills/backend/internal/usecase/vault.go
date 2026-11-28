@@ -67,7 +67,13 @@ func (u *Vault) Initialize(ctx context.Context) error {
 	return nil
 }
 
-func (u *Vault) CreateRecord(ctx context.Context, actorID domain.UserID, organizationID domain.OrgID, schemaID domain.QualificationSchemaID, auditPhrase string) (domain.VaultRecordMetadata, error) {
+func (u *Vault) CreateRecord(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	schemaID domain.QualificationSchemaID,
+	auditPhrase string,
+) (domain.VaultRecordMetadata, error) {
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return domain.VaultRecordMetadata{}, err
 	}
@@ -109,7 +115,12 @@ func (u *Vault) GetRecord(ctx context.Context, actorID domain.UserID, recordID d
 	return metadata, nil
 }
 
-func (u *Vault) CreateCapsule(ctx context.Context, actorID domain.UserID, recordID domain.VaultID, delegateOrganizationID domain.OrgID) (domain.RecoveryCapsule, error) {
+func (u *Vault) CreateCapsule(
+	ctx context.Context,
+	actorID domain.UserID,
+	recordID domain.VaultID,
+	delegateOrganizationID domain.OrgID,
+) (domain.RecoveryCapsule, error) {
 	if uuid.UUID(recordID) == uuid.Nil {
 		return domain.RecoveryCapsule{}, domain.ErrInvalidRecoveryCapsule
 	}
@@ -149,7 +160,12 @@ func (u *Vault) CreateCapsule(ctx context.Context, actorID domain.UserID, record
 	return signed, nil
 }
 
-func (u *Vault) RecoverVaultRecord(ctx context.Context, actorID domain.UserID, recordID domain.VaultID, capsule domain.RecoveryCapsule) (domain.RecoveredVaultRecord, error) {
+func (u *Vault) RecoverVaultRecord(
+	ctx context.Context,
+	actorID domain.UserID,
+	recordID domain.VaultID,
+	capsule domain.RecoveryCapsule,
+) (domain.RecoveredVaultRecord, error) {
 	if uuid.UUID(actorID) == uuid.Nil {
 		return domain.RecoveredVaultRecord{}, domain.ErrPermissionDenied
 	}
@@ -194,7 +210,10 @@ func (u *Vault) RecoverVaultRecord(ctx context.Context, actorID domain.UserID, r
 	if _, err := domain.NewVault(vault.OrganizationID, vault.SchemaID, vault.AuditPhrase); err != nil {
 		return domain.RecoveredVaultRecord{}, domain.ErrInvalidVaultRecord
 	}
-	return domain.RecoveredVaultRecord{RecordID: vault.ID, AuditPhrase: vault.AuditPhrase}, nil
+	return domain.RecoveredVaultRecord{
+		RecordID:    vault.ID,
+		AuditPhrase: vault.AuditPhrase,
+	}, nil
 }
 
 func (u *Vault) requireOwner(ctx context.Context, organizationID domain.OrgID, actorID domain.UserID) error {

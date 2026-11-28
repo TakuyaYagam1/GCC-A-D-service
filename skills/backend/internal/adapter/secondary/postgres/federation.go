@@ -22,7 +22,10 @@ type FederationStore struct {
 }
 
 func NewFederationStore(pool *pgxpool.Pool) *FederationStore {
-	return &FederationStore{pool: pool, queries: sqlc.New(pool)}
+	return &FederationStore{
+		pool:    pool,
+		queries: sqlc.New(pool),
+	}
 }
 
 func (s *FederationStore) SaveKey(ctx context.Context, organizationID domain.OrgID, key domain.OrganizationKey) error {
@@ -44,7 +47,10 @@ func (s *FederationStore) SaveKey(ctx context.Context, organizationID domain.Org
 		PublicKey:      key.PublicKey[:],
 		PrivateKey:     privateKey,
 		IsManaged:      key.Managed,
-		CreatedAt:      pgtype.Timestamptz{Time: key.CreatedAt, Valid: true},
+		CreatedAt: pgtype.Timestamptz{
+			Time:  key.CreatedAt,
+			Valid: true,
+		},
 	}); err != nil {
 		return federationRepositoryError(err)
 	}
@@ -93,8 +99,14 @@ func (s *FederationStore) CreatePeerRequest(ctx context.Context, request domain.
 		ID:                     request.ID.UUID(),
 		OwnerOrganizationID:    uuid.UUID(request.OrganizationID),
 		DelegateOrganizationID: uuid.UUID(request.PeerOrganizationID),
-		CreatedAt:              pgtype.Timestamptz{Time: request.CreatedAt, Valid: true},
-		ExpiresAt:              pgtype.Timestamptz{Time: request.ExpiresAt, Valid: true},
+		CreatedAt: pgtype.Timestamptz{
+			Time:  request.CreatedAt,
+			Valid: true,
+		},
+		ExpiresAt: pgtype.Timestamptz{
+			Time:  request.ExpiresAt,
+			Valid: true,
+		},
 	}); err != nil {
 		return federationRepositoryError(err)
 	}
@@ -121,12 +133,19 @@ func (s *FederationStore) GetPeerRequest(ctx context.Context, requestID domain.P
 	return request, nil
 }
 
-func (s *FederationStore) AddPeerApproval(ctx context.Context, requestID domain.PeerRequestID, participant domain.OrgID, signature domain.BLSSignature) (domain.PeerRequest, error) {
+func (s *FederationStore) AddPeerApproval(
+	ctx context.Context,
+	requestID domain.PeerRequestID,
+	participant domain.OrgID,
+	signature domain.BLSSignature,
+) (domain.PeerRequest, error) {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return domain.PeerRequest{}, fmt.Errorf("begin peer approval transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+	}()
 
 	queries := s.queries.WithTx(tx)
 	row, err := queries.GetPeerRequestForUpdate(ctx, requestID.UUID())
@@ -175,7 +194,9 @@ func (s *FederationStore) CreateEdge(ctx context.Context, edge domain.Federation
 	if err != nil {
 		return fmt.Errorf("begin peer edge transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+	}()
 
 	queries := s.queries.WithTx(tx)
 	row, err := queries.GetPeerRequestForUpdate(ctx, edge.RequestID.UUID())
@@ -207,7 +228,10 @@ func (s *FederationStore) CreateEdge(ctx context.Context, edge domain.Federation
 		OwnerOrganizationID:    uuid.UUID(edge.Owner),
 		DelegateOrganizationID: uuid.UUID(edge.Delegate),
 		RequestID:              edge.RequestID.UUID(),
-		CreatedAt:              pgtype.Timestamptz{Time: edge.CreatedAt, Valid: true},
+		CreatedAt: pgtype.Timestamptz{
+			Time:  edge.CreatedAt,
+			Valid: true,
+		},
 	})
 	if err != nil {
 		return federationRepositoryError(err)
@@ -236,14 +260,22 @@ func (s *FederationStore) CreateImportedEdge(ctx context.Context, edge domain.Fe
 		OwnerOrganizationID:    uuid.UUID(edge.Owner),
 		DelegateOrganizationID: uuid.UUID(edge.Delegate),
 		RequestID:              edge.RequestID.UUID(),
-		CreatedAt:              pgtype.Timestamptz{Time: edge.CreatedAt, Valid: true},
+		CreatedAt: pgtype.Timestamptz{
+			Time:  edge.CreatedAt,
+			Valid: true,
+		},
 	}); err != nil {
 		return federationRepositoryError(err)
 	}
 	return nil
 }
 
-func (s *FederationStore) ListEdges(ctx context.Context, owner domain.OrgID, after *domain.OrgID, limit int) ([]domain.FederationEdge, bool, error) {
+func (s *FederationStore) ListEdges(
+	ctx context.Context,
+	owner domain.OrgID,
+	after *domain.OrgID,
+	limit int,
+) ([]domain.FederationEdge, bool, error) {
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
 	}
@@ -325,7 +357,11 @@ func (s *FederationStore) AllowsRecovery(ctx context.Context, owner, delegate do
 	return allowed, nil
 }
 
-func peerRequestFromValues(id, ownerID, delegateID uuid.UUID, status string, createdAt, expiresAt time.Time) (domain.PeerRequest, error) {
+func peerRequestFromValues(
+	id, ownerID, delegateID uuid.UUID,
+	status string,
+	createdAt, expiresAt time.Time,
+) (domain.PeerRequest, error) {
 	request := domain.PeerRequest{
 		ID:                 domain.PeerRequestID(id),
 		OrganizationID:     domain.OrgID(ownerID),
@@ -359,7 +395,11 @@ func loadPeerApprovals(ctx context.Context, queries *sqlc.Queries, requestID dom
 	return approvals, nil
 }
 
-func federationEdgeFromRow(ownerID, delegateID, requestID uuid.UUID, kind string, createdAt time.Time) (domain.FederationEdge, error) {
+func federationEdgeFromRow(
+	ownerID, delegateID, requestID uuid.UUID,
+	kind string,
+	createdAt time.Time,
+) (domain.FederationEdge, error) {
 	edge := domain.FederationEdge{
 		Owner:     domain.OrgID(ownerID),
 		Delegate:  domain.OrgID(delegateID),
@@ -374,8 +414,7 @@ func federationEdgeFromRow(ownerID, delegateID, requestID uuid.UUID, kind string
 }
 
 func federationRepositoryError(err error) error {
-	var databaseError *pgconn.PgError
-	if errors.As(err, &databaseError) {
+	if databaseError, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch databaseError.Code {
 		case "23505":
 			return domain.ErrFederationConflict

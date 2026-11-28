@@ -22,7 +22,9 @@ type VaultStore struct {
 }
 
 func NewVaultStore(pool *pgxpool.Pool) *VaultStore {
-	return &VaultStore{queries: sqlc.New(pool)}
+	return &VaultStore{
+		queries: sqlc.New(pool),
+	}
 }
 
 func (s *VaultStore) Create(ctx context.Context, vault domain.Vault) (domain.VaultRecordMetadata, error) {
@@ -94,7 +96,10 @@ func (s *VaultStore) Current(ctx context.Context) (domain.CapsuleAuthorityKey, e
 	return capsuleAuthorityKeyFromFields(stored.PrivateKey, stored.PublicKey)
 }
 
-func vaultMetadataFromFields(id, organizationID, schemaID uuid.UUID, createdAt time.Time) (domain.VaultRecordMetadata, error) {
+func vaultMetadataFromFields(
+	id, organizationID, schemaID uuid.UUID,
+	createdAt time.Time,
+) (domain.VaultRecordMetadata, error) {
 	metadata := domain.VaultRecordMetadata{
 		ID:             domain.VaultID(id),
 		OrganizationID: domain.OrgID(organizationID),
@@ -108,7 +113,11 @@ func vaultMetadataFromFields(id, organizationID, schemaID uuid.UUID, createdAt t
 	return metadata, nil
 }
 
-func vaultFromFields(id, organizationID, schemaID uuid.UUID, auditPhrase string, createdAt time.Time) (domain.Vault, error) {
+func vaultFromFields(
+	id, organizationID, schemaID uuid.UUID,
+	auditPhrase string,
+	createdAt time.Time,
+) (domain.Vault, error) {
 	vault, err := domain.NewVault(domain.OrgID(organizationID), domain.QualificationSchemaID(schemaID), auditPhrase)
 	if err != nil || id == uuid.Nil || createdAt.IsZero() {
 		return domain.Vault{}, domain.ErrInvalidVaultRecord
@@ -127,8 +136,7 @@ func capsuleAuthorityKeyFromFields(privateKey, publicKey []byte) (domain.Capsule
 }
 
 func vaultRepositoryError(err error) error {
-	var databaseError *pgconn.PgError
-	if errors.As(err, &databaseError) {
+	if databaseError, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch databaseError.Code {
 		case "23503":
 			switch databaseError.ConstraintName {

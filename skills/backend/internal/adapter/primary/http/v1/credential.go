@@ -112,7 +112,11 @@ func (h *Handler) ExchangeEvidenceGrant(ctx context.Context, request *api.Disclo
 	if err != nil {
 		return nil, err
 	}
-	response := api.EvidenceGrant{Token: grant.Token, CredentialID: uuid.UUID(grant.CredentialID), ExpiresAt: grant.ExpiresAt}
+	response := api.EvidenceGrant{
+		Token:        grant.Token,
+		CredentialID: uuid.UUID(grant.CredentialID),
+		ExpiresAt:    grant.ExpiresAt,
+	}
 	return &response, nil
 }
 
@@ -125,29 +129,39 @@ func (h *Handler) ReadCredentialEvidence(ctx context.Context, params api.ReadCre
 	if err != nil {
 		return nil, err
 	}
-	return &api.CredentialEvidence{CredentialID: params.CredentialID, EvidenceNote: evidence}, nil
+	return &api.CredentialEvidence{
+		CredentialID: params.CredentialID,
+		EvidenceNote: evidence,
+	}, nil
 }
 
 func qualificationSchemaToAPI(schema domain.QualificationSchema) api.QualificationSchema {
 	claims := make([]api.ClaimDefinition, len(schema.Claims))
 	for index, claim := range schema.Claims {
 		claims[index] = api.ClaimDefinition{
-			Name: string(claim.Name), ValueType: api.ClaimDefinitionValueType(claim.ValueType),
+			Name:       string(claim.Name),
+			ValueType:  api.ClaimDefinitionValueType(claim.ValueType),
 			Visibility: api.ClaimDefinitionVisibility(claim.Visibility),
 		}
 	}
 	return api.QualificationSchema{
-		ID: uuid.UUID(schema.ID), OrganizationID: uuid.UUID(schema.OrganizationID), Name: schema.Name,
-		Claims: claims, CreatedAt: schema.CreatedAt,
+		ID:             uuid.UUID(schema.ID),
+		OrganizationID: uuid.UUID(schema.OrganizationID),
+		Name:           schema.Name,
+		Claims:         claims,
+		CreatedAt:      schema.CreatedAt,
 	}
 }
 
 func credentialToAPI(credential domain.Credential) api.Credential {
 	return api.Credential{
-		ID: uuid.UUID(credential.ID), SchemaID: uuid.UUID(credential.SchemaID),
+		ID:                   uuid.UUID(credential.ID),
+		SchemaID:             uuid.UUID(credential.SchemaID),
 		IssuerOrganizationID: uuid.UUID(credential.IssuerOrganizationID),
-		PublicClaims:         credential.PublicClaims(), MerkleRoot: domain.FormatMerkleRoot(credential.MerkleRoot),
-		Signature: base64.RawURLEncoding.EncodeToString(credential.Signature), IssuedAt: credential.IssuedAt,
+		PublicClaims:         credential.PublicClaims(),
+		MerkleRoot:           domain.FormatMerkleRoot(credential.MerkleRoot),
+		Signature:            base64.RawURLEncoding.EncodeToString(credential.Signature),
+		IssuedAt:             credential.IssuedAt,
 	}
 }
 
@@ -161,10 +175,14 @@ func credentialProofToAPI(proof domain.CredentialProof) (api.CredentialProof, er
 	}
 	return api.CredentialProof{
 		Proof: api.DisclosureProof{
-			CredentialID: uuid.UUID(proof.CredentialID), ClaimName: string(proof.Claim.Name), Value: proof.Claim.Value,
-			ValueType: api.DisclosureProofValueType(proof.Claim.ValueType), Index: proof.Index,
-			Root: domain.FormatMerkleRoot(proof.Root), Siblings: siblings,
-			Signature: base64.RawURLEncoding.EncodeToString(proof.Signature),
+			CredentialID: uuid.UUID(proof.CredentialID),
+			ClaimName:    string(proof.Claim.Name),
+			Value:        proof.Claim.Value,
+			ValueType:    api.DisclosureProofValueType(proof.Claim.ValueType),
+			Index:        proof.Index,
+			Root:         domain.FormatMerkleRoot(proof.Root),
+			Siblings:     siblings,
+			Signature:    base64.RawURLEncoding.EncodeToString(proof.Signature),
 		},
 		IssuerPublicKey: base64.RawURLEncoding.EncodeToString(proof.IssuerPublicKey),
 	}, nil
@@ -207,8 +225,13 @@ func credentialProofFromAPI(proof api.DisclosureProof) (domain.CredentialProof, 
 	return domain.CredentialProof{
 		CredentialID: domain.CredentialID(proof.CredentialID),
 		Claim: domain.CredentialClaim{
-			Name: claimName, Value: proof.Value, ValueType: domain.ClaimValueType(proof.ValueType),
+			Name:      claimName,
+			Value:     proof.Value,
+			ValueType: domain.ClaimValueType(proof.ValueType),
 		},
-		Index: proof.Index, Siblings: siblings, Root: root, Signature: signature,
+		Index:     proof.Index,
+		Siblings:  siblings,
+		Root:      root,
+		Signature: signature,
 	}, nil
 }
