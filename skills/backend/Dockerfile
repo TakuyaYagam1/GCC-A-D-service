@@ -11,11 +11,6 @@ RUN --mount=type=cache,id=skills-modules-go-build,target=/root/.cache/go-build \
     --mount=type=cache,id=skills-modules-gomod,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o /out/skills ./cmd/skills
 
-FROM build AS preview-build
-RUN --mount=type=cache,id=skills-modules-go-build,target=/root/.cache/go-build \
-    --mount=type=cache,id=skills-modules-gomod,target=/go/pkg/mod \
-    CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o /out/preview-worker ./cmd/preview-worker
-
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app && mkdir -p /var/lib/skills/portfolio && chown -R 10001:10001 /var/lib/skills
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
@@ -29,6 +24,6 @@ EXPOSE 8081
 ENTRYPOINT ["/usr/local/bin/skills"]
 
 FROM runtime AS preview-worker
-COPY --from=preview-build /out/preview-worker /usr/local/bin/preview-worker
+COPY --from=build /out/skills /usr/local/bin/skills
 USER 10001:10001
-ENTRYPOINT ["/usr/local/bin/preview-worker"]
+ENTRYPOINT ["/usr/local/bin/skills", "preview-worker"]

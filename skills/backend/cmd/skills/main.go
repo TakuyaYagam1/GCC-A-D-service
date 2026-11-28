@@ -8,14 +8,19 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/TakuyaYagam1/skills/config"
+	previewworker "github.com/TakuyaYagam1/skills/internal/adapter/primary/previewworker"
 	"github.com/TakuyaYagam1/skills/internal/bootstrap"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 )
+
+const previewRequestTimeout = 5 * time.Second
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -30,7 +35,7 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	command := "serve"
 	if len(args) > 1 {
-		return errors.New("usage: skills [serve|migrate|migrate-down]")
+		return errors.New("usage: skills [serve|preview-worker|migrate|migrate-down]")
 	}
 	if len(args) == 1 {
 		command = args[0]
@@ -46,13 +51,36 @@ func run(ctx context.Context, args []string) error {
 			return fmt.Errorf("apply database migrations: %w", err)
 		}
 		return bootstrap.Run(ctx, cfg)
+	case "preview-worker":
+		return runPreviewWorker(ctx)
 	case "migrate":
 		return migrate(ctx, "up", os.Getenv("POSTGRES_DSN"))
 	case "migrate-down":
 		return migrate(ctx, "down", os.Getenv("POSTGRES_DSN"))
 	default:
-		return errors.New("usage: skills [serve|migrate|migrate-down]")
+		return errors.New("usage: skills [serve|preview-worker|migrate|migrate-down]")
 	}
+}
+
+func runPreviewWorker(ctx context.Context) error {
+	root := os.Getenv("PORTFOLIO_ROOT")
+	if root == "" {
+		return errors.New("PORTFOLIO_ROOT is required")
+	}
+	absoluteRoot, err := filepath.Abs(root)
+	if err != nil {
+		return fmt.Errorf("resolve portfolio root: %w", err)
+	}
+	handler, err := previewworker.NewHandler(absoluteRoot, previewRequestTimeout)
+	if err != nil {
+		return err
+	}
+	listener, err := previewworker.Listen(filepath.Join(absoluteRoot, previewworker.SocketName))
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	return handler.Serve(ctx, listener)
 }
 
 func migrate(ctx context.Context, action, dsn string) error {
