@@ -19,7 +19,7 @@ try:
 except ImportError:
     from protocol import Failure, Status, UUID_TEXT
 
-DEFAULT_PORT = 8080
+DEFAULT_PORT = 8081
 REQUEST_TIMEOUT = 1.5
 ACTION_BUDGET = 16.0
 MAX_REQUESTS = 48
@@ -105,7 +105,7 @@ class Client:
             raise Failure(
                 Status.CHECK_FAILED,
                 "Checker invocation failed",
-                "Client.address - expected a hostname, IP address, or port 8080",
+                "Client.address - expected a hostname, IP address, or port 8081",
             ) from None
 
     def remaining(self) -> float:

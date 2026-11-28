@@ -19,7 +19,7 @@ gets: 1
 | 2 | `holder_message` |
 | 3 | `audit_phrase` |
 
-Checker использует Python standard library и не требует внешних packages. По умолчанию подключение выполняется к порту `8080`.
+Checker использует Python standard library и не требует внешних packages. По умолчанию подключение выполняется к порту `8081`.
 
 Ручной запуск:
 

@@ -8,7 +8,7 @@ Skills is an international qualification registry. Organizations issue credentia
 - `frontend` - static HTML, CSS, and JavaScript served by nginx
 - `docker-compose.yml` - PostgreSQL, backend, preview worker, and frontend
 
-Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Frontend is published on port `8080`. Backend listens on `8081` inside the compose network.
+Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Frontend is published on host port `8081`. Backend also listens on `8081` inside the compose network and is not published directly.
 
 ## Source of truth
 

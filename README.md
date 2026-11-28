@@ -18,7 +18,7 @@ cd skills
 make prepare
 ```
 
-После запуска frontend доступен на `http://127.0.0.1:8080`. Backend слушает `8081` только внутри compose-сети.
+После запуска frontend доступен на `http://127.0.0.1:8081`. Backend также слушает `8081` внутри compose-сети, но напрямую не публикуется.
 
 Инструкции по эксплуатации находятся в [`skills/README.md`](skills/README.md). Архитектура backend описана в [`skills/backend/README.md`](skills/backend/README.md). Параметры checker находятся в [`checker/README.md`](checker/README.md).
 
