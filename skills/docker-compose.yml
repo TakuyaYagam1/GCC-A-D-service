@@ -20,7 +20,7 @@ services:
     restart: unless-stopped
 
   backend:
-    image: skills-backend:local
+    image: skills-backend
     pull_policy: never
     build:
       context: ./backend
@@ -61,7 +61,7 @@ services:
     restart: unless-stopped
 
   preview:
-    image: skills-preview:local
+    image: skills-preview
     pull_policy: never
     build:
       context: ./backend
@@ -91,7 +91,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: skills-frontend:local
+    image: skills-frontend
     pull_policy: never
     build:
       context: ./frontend
