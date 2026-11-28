@@ -11,9 +11,15 @@
   <body>
     <header class="topbar">
       <a class="brand" href="/">Skills</a>
+      <nav id="workspace-nav" class="workspace-nav" aria-label="Workspace" hidden>
+        <button type="button" data-view-target="organizations">Organizations</button>
+        <button type="button" data-view-target="qualifications">Qualifications</button>
+        <button type="button" data-view-target="credentials">Credentials</button>
+        <button type="button" data-view-target="portfolios">Portfolios</button>
+        <button type="button" data-view-target="federation">Federation</button>
+        <button type="button" data-view-target="recovery">Recovery</button>
+      </nav>
       <div class="account">
-        <span id="user-label">Checking session</span>
-        <button class="quiet" id="session-refresh" type="button" hidden>Refresh session</button>
         <button class="quiet" id="logout" type="button" hidden>Sign out</button>
       </div>
     </header>
@@ -37,31 +43,20 @@
 
       <section id="workspace" hidden>
         <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
-        <div class="workspace-head">
-          <div>
-            <p class="eyebrow">Identity, credentials, recovery</p>
-            <h1>Skills service</h1>
-            <p class="muted">Organizations issue qualifications; holders manage portfolios and recovery access.</p>
-          </div>
-          <div class="account-card">
-            <label for="org-select">Active organization</label>
-            <select id="org-select" aria-label="Active organization">
-              <option value="">No organizations yet</option>
-            </select>
-            <div class="button-row">
-              <button id="org-reload" class="secondary" type="button">Refresh list</button>
-              <button id="org-more" class="secondary" type="button" hidden>Load more</button>
-            </div>
-            <details>
-              <summary>Current user</summary>
-              <pre id="user-output" class="result"></pre>
-            </details>
-          </div>
-        </div>
 
-        <div class="org-tools">
+        <div class="org-tools" data-view="organizations" hidden>
           <section class="panel">
             <div class="panel-head"><h2>Organizations</h2><span>MEMBERSHIP</span></div>
+            <div class="organization-context">
+              <label for="org-select">Active organization</label>
+              <select id="org-select" aria-label="Active organization">
+                <option value="">No organizations yet</option>
+              </select>
+              <div class="button-row">
+                <button id="org-reload" class="secondary" type="button">Refresh list</button>
+                <button id="org-more" class="secondary" type="button" hidden>Load more</button>
+              </div>
+            </div>
             <form id="org-create-form" class="org-create">
               <label class="visually-hidden" for="org-name">Organization name</label>
               <input id="org-name" name="name" maxlength="128" placeholder="Organization name" required>
@@ -108,8 +103,8 @@
           </section>
         </div>
 
-        <div class="grid">
-          <section class="panel domain-panel">
+        <div class="view-stage">
+          <section class="panel domain-panel" data-view="qualifications" hidden>
             <div class="panel-head"><h2>Qualifications</h2><span>SCHEMAS</span></div>
             <form id="schema-create-form" class="form-stack">
               <h3>Create qualification schema</h3>
@@ -132,7 +127,7 @@
             <pre id="schema-read-output" class="result" hidden></pre>
           </section>
 
-          <section class="panel domain-panel">
+          <section class="panel domain-panel" data-view="credentials" hidden>
             <div class="panel-head"><h2>Credentials and proofs</h2><span>ISSUANCE</span></div>
             <form id="credential-create-form" class="form-stack">
               <h3>Issue credential</h3>
@@ -194,7 +189,7 @@
             <pre id="evidence-output" class="result" hidden></pre>
           </section>
 
-          <section class="panel domain-panel">
+          <section class="panel domain-panel" data-view="portfolios" hidden>
             <div class="panel-head"><h2>Portfolio</h2><span>HOLDER</span></div>
             <form id="portfolio-create-form" class="form-stack">
               <h3>Create portfolio</h3>
@@ -241,7 +236,7 @@
             <pre id="preview-output" class="result" hidden></pre>
           </section>
 
-          <section class="panel domain-panel">
+          <section class="panel domain-panel" data-view="federation" hidden>
             <div class="panel-head"><h2>Federation</h2><span>PEERS</span></div>
             <div class="button-row">
               <form id="key-read-form"><button class="secondary" type="submit">Read public key</button></form>
@@ -298,7 +293,7 @@
             <pre id="recovery-promote-output" class="result" hidden></pre>
           </section>
 
-          <section class="panel domain-panel">
+          <section class="panel domain-panel" data-view="recovery" hidden>
             <div class="panel-head"><h2>Recovery vault</h2><span>RECORDS</span></div>
             <form id="vault-create-form" class="form-stack">
               <h3>Create vault record</h3>

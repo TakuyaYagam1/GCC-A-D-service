@@ -4,6 +4,7 @@ const state = {
   organizations: [],
   selectedOrganization: sessionStorage.getItem("skills.organization") || "",
   nextOrganizationCursor: "",
+  view: sessionStorage.getItem("skills.view") || "organizations",
 };
 
 const element = (id) => document.getElementById(id);
@@ -41,6 +42,22 @@ function pathId(value) {
   return encodeURIComponent(value);
 }
 
+const views = new Set(["organizations", "qualifications", "credentials", "portfolios", "federation", "recovery"]);
+
+function showView(name) {
+  const selected = views.has(name) ? name : "organizations";
+  state.view = selected;
+  sessionStorage.setItem("skills.view", selected);
+  for (const view of document.querySelectorAll("[data-view]")) {
+    view.hidden = view.dataset.view !== selected;
+  }
+  for (const button of document.querySelectorAll("[data-view-target]")) {
+    const active = button.dataset.viewTarget === selected;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  }
+}
+
 function bindForm(id, action) {
   const form = element(id);
   form.addEventListener("submit", async (event) => {
@@ -76,21 +93,19 @@ function bindAction(id, action) {
 function showAuth(message = "") {
   element("auth-panel").hidden = false;
   element("workspace").hidden = true;
-  element("user-label").textContent = "Signed out";
-  element("session-refresh").hidden = true;
+  element("workspace-nav").hidden = true;
   element("logout").hidden = true;
   element("auth-status").textContent = message;
   element("auth-status").classList.remove("error");
   setNotice();
 }
 
-function showWorkspace(user) {
+function showWorkspace() {
   element("auth-panel").hidden = true;
   element("workspace").hidden = false;
-  element("user-label").textContent = `${user.username} · ${user.id}`;
-  element("session-refresh").hidden = false;
+  element("workspace-nav").hidden = false;
   element("logout").hidden = false;
-  showOutput("user-output", user);
+  showView(state.view);
 }
 
 function renderOrganizations(preferred = state.selectedOrganization) {
@@ -141,13 +156,17 @@ function setRecentSchema(schema) {
 }
 
 async function enterWorkspace() {
-  const user = await request("/api/v1/me");
-  showWorkspace(user);
+  await request("/api/v1/me");
+  showWorkspace();
   await loadOrganizations();
 }
 
 const authForm = element("auth-form");
 let authMode = "login";
+
+for (const button of document.querySelectorAll("[data-view-target]")) {
+  button.addEventListener("click", () => showView(button.dataset.viewTarget));
+}
 
 element("auth-toggle").addEventListener("click", () => {
   authMode = authMode === "login" ? "register" : "login";
@@ -198,11 +217,6 @@ authForm.addEventListener("submit", async (event) => {
   }
 });
 
-bindAction("session-refresh", async () => {
-  await refreshSession();
-  await enterWorkspace();
-  setNotice("Session refreshed.");
-});
 
 bindAction("logout", async () => {
   let message = "Signed out.";
