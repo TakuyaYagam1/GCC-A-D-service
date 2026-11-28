@@ -2,43 +2,34 @@
 
 Skills is an international qualification registry. Organizations issue credentials, users manage portfolios, and federation links support trust and vault recovery.
 
-## Important
-
-Keep dependency updates within the current major version. After changing OpenAPI, SQL queries, or Wire providers, regenerate the derived code and verify that it matches the source of truth.
-
-Backend and preview worker must use the same `PORTFOLIO_ROOT`. The checker uses portfolio preview during normal service checks.
-
-## Accounts
-
-There are no predefined users or hardcoded checker credentials. Create an account through the frontend or `POST /api/v1/auth/register`.
-
-Access JWT is returned in JSON and sent through `Authorization: Bearer`. The rotating refresh token is stored in the `refresh_token` cookie.
-
 ## Components
 
 - `backend` - Go API, PostgreSQL migrations, and preview-worker mode
 - `frontend` - static HTML, CSS, and JavaScript served by nginx
 - `docker-compose.yml` - PostgreSQL, backend, preview worker, and frontend
 
-Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Only frontend port `8080` is published. Backend listens on `8081` inside the compose network.
+Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Frontend is published on port `8080`. Backend listens on `8081` inside the compose network.
 
-## API and generation
+## Source of truth
 
-Source of truth:
+The following files define the fixed service contract and do not need to be changed:
 
 - `backend/api/openapi.yml`
-- `backend/db/queries/*.sql`
-- `backend/db/migrations/000001_init.sql`
-- `backend/internal/bootstrap/wire.go`
 - `backend/codegen/`
+- `backend/db/migrations/`
+- `backend/internal/bootstrap/wire.go`
+- `backend/go.mod`
+- `backend/go.sum`
+- `backend/Dockerfile`
+- `frontend/Dockerfile`
+- `docker-compose.yml`
+- `frontend/`
 
-Generated output:
+Generated output must not be edited manually:
 
 - `backend/internal/adapter/primary/http/api/`
 - `backend/internal/adapter/secondary/postgres/sqlc/`
 - `backend/internal/bootstrap/wire_gen.go`
-
-Do not edit generated output manually.
 
 ## First start
 
