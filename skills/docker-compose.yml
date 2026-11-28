@@ -1,0 +1,135 @@
+services:
+  postgres:
+    image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    environment:
+      POSTGRES_USER: skills
+      POSTGRES_PASSWORD: skills
+      POSTGRES_DB: skills
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skills -d skills"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    mem_limit: 512m
+    pids_limit: 128
+    networks:
+      - database
+    restart: unless-stopped
+
+  backend:
+    image: skills-backend:local
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: backend
+    command: ["serve"]
+    environment:
+      HTTP_ADDR: 0.0.0.0:8080
+      POSTGRES_DSN: postgres://skills:skills@postgres:5432/skills?sslmode=disable
+      PORTFOLIO_ROOT: /var/lib/skills/portfolio
+    volumes:
+      - portfolio-data:/var/lib/skills/portfolio
+    depends_on:
+      postgres:
+        condition: service_healthy
+      preview-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
+    expose:
+      - "8080"
+    networks:
+      - edge
+      - database
+    restart: unless-stopped
+
+  preview-worker:
+    image: skills-preview-worker:local
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: preview-worker
+    environment:
+      PORTFOLIO_ROOT: /var/lib/skills/portfolio
+    volumes:
+      - portfolio-data:/var/lib/skills/portfolio
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
+    healthcheck:
+      test: ["CMD", "test", "-d", "/var/lib/skills/portfolio"]
+      interval: 3s
+      timeout: 1s
+      retries: 20
+      start_period: 3s
+    restart: unless-stopped
+
+  frontend:
+    image: skills-frontend:local
+    pull_policy: never
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null && wget -qO- http://127.0.0.1/healthz >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    user: "101:101"
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101
+      - /var/run:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101
+    networks:
+      - edge
+    restart: unless-stopped
+
+networks:
+  edge:
+    internal: true
+  database:
+    internal: true
+
+volumes:
+  postgres-data:
+  portfolio-data:
