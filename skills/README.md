@@ -1,63 +1,54 @@
 # Skills
 
-Skills - международный реестр квалификаций. Организации выпускают сертификаты, пользователи собирают портфолио, а федерация организаций используется для доверительных связей и восстановления закрытых записей.
+Skills is an international qualification registry. Organizations issue credentials, users manage portfolios, and federation links support trust and vault recovery.
 
-## Важно
+## Important
 
-При обновлении зависимостей оставайтесь в пределах текущей мажорной версии. После изменения OpenAPI, SQL queries или Wire providers перегенерируйте код и проверьте, что generated output соответствует source of truth.
+Keep dependency updates within the current major version. After changing OpenAPI, SQL queries, or Wire providers, regenerate the derived code and verify that it matches the source of truth.
 
-Не отключайте preview worker и не меняйте пути общего volume отдельно для backend и worker. Checker использует portfolio preview как часть штатного сценария.
+Backend and preview worker must use the same `PORTFOLIO_ROOT`. The checker uses portfolio preview during normal service checks.
 
-## Учетные записи
+## Accounts
 
-Подготовленных пользователей и захардкоженных checker-аккаунтов нет. Пользователь регистрируется через frontend или `POST /api/v1/auth/register`. Checker создает отдельные случайные учетные записи для каждой проверки и каждого флага.
+There are no predefined users or hardcoded checker credentials. Create an account through the frontend or `POST /api/v1/auth/register`.
 
-Access JWT возвращается в JSON и передается через `Authorization: Bearer`. Rotating refresh token хранится в cookie `refresh_token` с `HttpOnly`, `SameSite=Strict` и `Path=/api/v1/auth`.
+Access JWT is returned in JSON and sent through `Authorization: Bearer`. The rotating refresh token is stored in the `refresh_token` cookie.
 
-## Состав сервиса
+## Components
 
-- `backend` - Go API, PostgreSQL migrations, generated Ogen и sqlc boundary
-- `frontend` - статические HTML, CSS и JavaScript под nginx
-- `preview-worker` - отдельный режим бинарника `skills`, который работает без сети
-- `docker-compose.yml` - PostgreSQL, backend, preview worker и frontend
+- `backend` - Go API, PostgreSQL migrations, and preview-worker mode
+- `frontend` - static HTML, CSS, and JavaScript served by nginx
+- `docker-compose.yml` - PostgreSQL, backend, preview worker, and frontend
 
-Все API endpoints находятся под `/api/v1`. Healthcheck доступен по `/healthz`. Наружу публикуется только frontend на порту `8080`. Backend слушает `8081` внутри compose-сети.
+Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Only frontend port `8080` is published. Backend listens on `8081` inside the compose network.
 
-## Source of truth и генерация
+## API and generation
 
-Ручные источники контракта:
+Source of truth:
 
-- `backend/api/openapi.yml` - HTTP API
-- `backend/db/queries/*.sql` - типизированные PostgreSQL queries
-- `backend/db/migrations/000001_init.sql` - полная схема базы данных
-- `backend/internal/bootstrap/wire.go` - dependency graph
-- `backend/codegen/` - настройки генераторов
+- `backend/api/openapi.yml`
+- `backend/db/queries/*.sql`
+- `backend/db/migrations/000001_init.sql`
+- `backend/internal/bootstrap/wire.go`
+- `backend/codegen/`
 
-Generated output не редактируется вручную:
+Generated output:
 
 - `backend/internal/adapter/primary/http/api/`
 - `backend/internal/adapter/secondary/postgres/sqlc/`
 - `backend/internal/bootstrap/wire_gen.go`
 
-Команды генерации:
+Do not edit generated output manually.
 
-```sh
-make install-deps
-make generate
-make generate-check
-```
-
-## Первый запуск
+## First start
 
 ```sh
 make prepare
 ```
 
-Команда собирает images, запускает compose и ожидает healthchecks всех компонентов.
+## Updates during a round
 
-## Обновление во время раунда
-
-Пересобирайте только измененный компонент:
+Rebuild only the changed component:
 
 ```sh
 make backend
@@ -65,45 +56,21 @@ make frontend
 make preview-worker
 ```
 
-Если изменено несколько компонентов:
+Rebuild all components:
 
 ```sh
 make prepare
 ```
 
-Состояние и логи:
+## Diagnostics
 
 ```sh
 make status
 make logs
 ```
 
-Остановка:
+Stop the service:
 
 ```sh
 make down
 ```
-
-PostgreSQL и portfolio-файлы находятся в named volumes и сохраняются при обычном `make down`.
-
-## Backend commands
-
-В `backend/cmd` находится один entrypoint: `backend/cmd/skills/main.go`.
-
-```sh
-skills serve
-skills preview-worker
-skills migrate
-skills migrate-down
-```
-
-`serve` автоматически применяет Goose migrations перед запуском HTTP server. `preview-worker` открывает Unix socket в `PORTFOLIO_ROOT` и обслуживает preview requests без сетевого интерфейса.
-
-## Environment
-
-| Переменная | Назначение | Значение в compose |
-| --- | --- | --- |
-| `HTTP_ADDR` | адрес backend HTTP server | `0.0.0.0:8081` |
-| `POSTGRES_DSN` | PostgreSQL connection string | `postgres://skills:skills@postgres:5432/skills?sslmode=disable` |
-| `PORTFOLIO_ROOT` | абсолютный путь общего portfolio volume | `/var/lib/skills/portfolio` |
-| `SESSION_COOKIE_SECURE` | добавляет `Secure` refresh cookie | `false` по умолчанию |
