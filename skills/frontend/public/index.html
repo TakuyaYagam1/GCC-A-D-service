@@ -53,17 +53,43 @@
           <button id="org-reload" class="secondary" type="button">Refresh</button>
         </section>
 
-        <section class="view-grid" data-view="organizations" hidden>
-          <article class="panel domain-panel">
-            <div class="panel-head"><h2>Organizations</h2><span>MEMBERSHIP</span></div>
-            <form id="org-create-form" class="form-stack">
-              <label>Organization name
-                <input name="name" maxlength="128" autocomplete="off" required>
-              </label>
-              <button type="submit">Create organization</button>
-            </form>
-            <p id="org-result" class="result" hidden></p>
-          </article>
+        <section class="view-grid organization-grid" data-view="organizations" hidden>
+          <div class="panel-stack">
+            <article class="panel domain-panel">
+              <div class="panel-head"><h2>Organizations</h2><span>MEMBERSHIP</span></div>
+              <form id="org-create-form" class="form-stack">
+                <label>Organization name
+                  <input name="name" maxlength="128" autocomplete="off" required>
+                </label>
+                <button type="submit">Create organization</button>
+              </form>
+              <p id="org-result" class="result" hidden></p>
+            </article>
+
+            <article class="panel domain-panel">
+              <div class="panel-head"><h2>Members</h2><span>ROLES</span></div>
+              <div class="actions">
+                <button id="members-reload" class="secondary" type="button">Refresh members</button>
+              </div>
+              <fieldset data-owner>
+                <form id="member-role-form" class="form-stack">
+                  <label>Member
+                    <select id="member-role-user" name="user_id" required>
+                      <option value="">No members available</option>
+                    </select>
+                  </label>
+                  <label>New role
+                    <select name="role">
+                      <option value="member">Member</option>
+                      <option value="issuer">Issuer</option>
+                    </select>
+                  </label>
+                  <button type="submit">Change role</button>
+                </form>
+              </fieldset>
+              <p id="member-result" class="result" hidden></p>
+            </article>
+          </div>
 
           <article class="panel domain-panel">
             <div class="panel-head"><h2>Invitations</h2><span>ACCESS</span></div>
@@ -77,8 +103,8 @@
                 </label>
                 <button type="submit">Create invitation</button>
               </form>
-              <label>Invitation token
-                <input id="invitation-token-output" readonly placeholder="A new token appears here">
+              <label id="invitation-token-result" hidden>Invitation token
+                <input id="invitation-token-output" readonly>
               </label>
             </fieldset>
             <form id="invite-accept-form" class="form-stack">
@@ -87,30 +113,6 @@
               </label>
               <button type="submit">Accept invitation</button>
             </form>
-          </article>
-
-          <article class="panel domain-panel">
-            <div class="panel-head"><h2>Members</h2><span>ROLES</span></div>
-            <div class="actions">
-              <button id="members-reload" class="secondary" type="button">Refresh members</button>
-            </div>
-            <fieldset data-owner>
-              <form id="member-role-form" class="form-stack">
-                <label>Member
-                  <select id="member-role-user" name="user_id" required>
-                    <option value="">No members available</option>
-                  </select>
-                </label>
-                <label>New role
-                  <select name="role">
-                    <option value="member">Member</option>
-                    <option value="issuer">Issuer</option>
-                  </select>
-                </label>
-                <button type="submit">Change role</button>
-              </form>
-            </fieldset>
-            <p id="member-result" class="result" hidden></p>
           </article>
         </section>
 

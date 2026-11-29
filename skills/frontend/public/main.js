@@ -468,6 +468,7 @@ bindForm("invite-create-form", async (form) => {
     { method: "POST", body: { role: field(form, "role") } },
   );
   element("invitation-token-output").value = invitation.token;
+  element("invitation-token-result").hidden = false;
   setNotice("Invitation created. Share the token with its recipient.");
 });
 

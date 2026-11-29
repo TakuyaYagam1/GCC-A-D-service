@@ -40,9 +40,15 @@ input,
 select,
 textarea {
   width: 100%;
-  padding: 0.68rem 0.75rem;
+  padding: 0.6rem 0.75rem;
   color: #17262c;
   background: rgba(255, 255, 255, 0.84);
+}
+
+input:not([type="file"]),
+select,
+button {
+  height: 2.5rem;
 }
 
 textarea {
@@ -52,8 +58,8 @@ textarea {
 
 button {
   width: fit-content;
-  min-width: 8.5rem;
-  padding: 0.68rem 1rem;
+  min-width: 0;
+  padding: 0.6rem 0.9rem;
   color: #fff;
   font-weight: 700;
   cursor: pointer;
@@ -218,8 +224,10 @@ main {
   align-items: start;
 }
 
-.view-grid > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+.panel-stack {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
 }
 
 .view-stage {
@@ -264,6 +272,8 @@ label {
 }
 
 fieldset {
+  display: grid;
+  gap: 0.75rem;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -353,9 +363,6 @@ fieldset {
     grid-template-columns: 1fr;
   }
 
-  .view-grid > :last-child:nth-child(odd) {
-    grid-column: auto;
-  }
 }
 
 @media (max-width: 540px) {
@@ -384,11 +391,4 @@ fieldset {
     padding: 0.85rem;
   }
 
-  .actions {
-    align-items: stretch;
-  }
-
-  .actions button {
-    flex: 1 1 10rem;
-  }
 }
