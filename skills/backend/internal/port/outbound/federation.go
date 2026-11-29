@@ -20,6 +20,12 @@ type FederationRepository interface {
 	GetKey(context.Context, domain.OrgID) (domain.OrganizationKey, error)
 	CreatePeerRequest(context.Context, domain.PeerRequest) error
 	GetPeerRequest(context.Context, domain.PeerRequestID) (domain.PeerRequest, error)
+	ListPeerRequests(
+		context.Context,
+		domain.OrgID,
+		*domain.PeerRequestID,
+		int,
+	) ([]domain.PeerRequestSummary, bool, error)
 	AddPeerApproval(
 		context.Context,
 		domain.PeerRequestID,
@@ -34,6 +40,12 @@ type FederationRepository interface {
 		*domain.OrgID,
 		int,
 	) ([]domain.FederationEdge, bool, error)
+	ListPeers(
+		context.Context,
+		domain.OrgID,
+		*domain.OrgID,
+		int,
+	) ([]domain.FederationPeer, bool, error)
 	Promote(context.Context, domain.OrgID, domain.OrgID) error
 	AllowsRecovery(context.Context, domain.OrgID, domain.OrgID) (bool, error)
 }

@@ -90,6 +90,40 @@ func (u *Credential) Schema(ctx context.Context, schemaID domain.QualificationSc
 	return schema, nil
 }
 
+func (u *Credential) ListSchemas(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.QualificationSchema, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	if _, err := u.organizations.RoleFor(ctx, organizationID, actorID); err != nil {
+		return nil, "", fmt.Errorf("check qualification schema membership: %w", err)
+	}
+	var after *domain.QualificationSchemaID
+	if cursor != "" {
+		id, err := domain.ParseQualificationSchemaCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.credentials.ListSchemas(ctx, organizationID, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("list qualification schemas: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("credential repository returned an empty schema continuation page")
+	}
+	return items, domain.EncodeQualificationSchemaCursor(items[len(items)-1].ID), nil
+}
+
 func (u *Credential) IssueCredential(
 	ctx context.Context,
 	actorID domain.UserID,
@@ -153,6 +187,70 @@ func (u *Credential) Credential(ctx context.Context, credentialID domain.Credent
 		return domain.Credential{}, domain.ErrInvalidCredential
 	}
 	return credential, nil
+}
+
+func (u *Credential) ListIssued(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.CredentialSummary, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	if err := u.requireIssuer(ctx, organizationID, actorID); err != nil {
+		return nil, "", err
+	}
+	return u.listCredentials(ctx, organizationID, actorID, true, limit, cursor)
+}
+
+func (u *Credential) ListHeld(
+	ctx context.Context,
+	userID domain.UserID,
+	limit int,
+	cursor string,
+) ([]domain.CredentialSummary, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	return u.listCredentials(ctx, domain.OrgID{}, userID, false, limit, cursor)
+}
+
+func (u *Credential) listCredentials(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	userID domain.UserID,
+	issued bool,
+	limit int,
+	cursor string,
+) ([]domain.CredentialSummary, string, error) {
+	var after *domain.CredentialID
+	if cursor != "" {
+		id, err := domain.ParseCredentialCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	var items []domain.CredentialSummary
+	var hasMore bool
+	var err error
+	if issued {
+		items, hasMore, err = u.credentials.ListIssued(ctx, organizationID, after, limit)
+	} else {
+		items, hasMore, err = u.credentials.ListHeld(ctx, userID, after, limit)
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("list credentials: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("credential repository returned an empty credential continuation page")
+	}
+	return items, domain.EncodeCredentialCursor(items[len(items)-1].ID), nil
 }
 
 func (u *Credential) PublicProof(ctx context.Context, credentialID domain.CredentialID, claimName domain.ClaimName) (domain.CredentialProof, error) {

@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"time"
@@ -24,6 +25,7 @@ const (
 	capsuleSigningDomain          = "skills:vault-capsule:v1\x00"
 	recoveryCapsulePurpose        = "recovery"
 )
+const vaultCursorPrefix = "vlt1."
 
 type VaultID uuid.UUID
 
@@ -40,6 +42,11 @@ type VaultRecordMetadata struct {
 	OrganizationID OrgID
 	SchemaID       QualificationSchemaID
 	CreatedAt      time.Time
+}
+
+type VaultRecordSummary struct {
+	Metadata   VaultRecordMetadata
+	SchemaName string
 }
 
 type RecoveredVaultRecord struct {
@@ -68,6 +75,19 @@ func (id VaultID) String() string {
 
 func (id VaultID) UUID() uuid.UUID {
 	return uuid.UUID(id)
+}
+
+func EncodeVaultCursor(id VaultID) string {
+	value := uuid.UUID(id)
+	return vaultCursorPrefix + base64.RawURLEncoding.EncodeToString(value[:])
+}
+
+func ParseVaultCursor(value string) (VaultID, error) {
+	id, err := parseCursor(value, vaultCursorPrefix)
+	if err != nil {
+		return VaultID{}, err
+	}
+	return VaultID(id), nil
 }
 
 func ParseVaultID(value string) (VaultID, error) {

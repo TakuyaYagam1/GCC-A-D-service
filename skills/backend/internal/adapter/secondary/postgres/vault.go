@@ -71,6 +71,61 @@ func (s *VaultStore) ForRecovery(ctx context.Context, recordID domain.VaultID) (
 	return vaultFromFields(row.ID, row.OrganizationID, row.SchemaID, row.AuditPhrase, row.CreatedAt.Time)
 }
 
+func (s *VaultStore) List(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	after *domain.VaultID,
+	limit int,
+) ([]domain.VaultRecordSummary, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.VaultRecordSummary, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.ListVaultRecords(ctx, sqlc.ListVaultRecordsParams{
+			OrganizationID: uuid.UUID(organizationID),
+			Limit:          int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list vault records: %w", err)
+		}
+		for _, row := range rows {
+			metadata, err := vaultMetadataFromFields(row.ID, row.OrganizationID, row.SchemaID, row.CreatedAt.Time)
+			if err != nil {
+				return nil, false, err
+			}
+			items = append(items, domain.VaultRecordSummary{
+				Metadata:   metadata,
+				SchemaName: row.SchemaName,
+			})
+		}
+	} else {
+		rows, err := s.queries.ListVaultRecordsAfter(ctx, sqlc.ListVaultRecordsAfterParams{
+			OrganizationID: uuid.UUID(organizationID),
+			ID:             uuid.UUID(*after),
+			Limit:          int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list vault records after cursor: %w", err)
+		}
+		for _, row := range rows {
+			metadata, err := vaultMetadataFromFields(row.ID, row.OrganizationID, row.SchemaID, row.CreatedAt.Time)
+			if err != nil {
+				return nil, false, err
+			}
+			items = append(items, domain.VaultRecordSummary{
+				Metadata:   metadata,
+				SchemaName: row.SchemaName,
+			})
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
 func (s *VaultStore) Current(ctx context.Context) (domain.CapsuleAuthorityKey, error) {
 	stored, err := s.queries.GetVaultCapsuleAuthorityKey(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {

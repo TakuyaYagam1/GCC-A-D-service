@@ -429,3 +429,336 @@ func (q *Queries) GetQualificationSchema(ctx context.Context, id uuid.UUID) (Qua
 	)
 	return i, err
 }
+
+const listHeldCredentials = `-- name: ListHeldCredentials :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.holder_user_id = $1
+ORDER BY c.id ASC
+LIMIT $2
+`
+
+type ListHeldCredentialsParams struct {
+	HolderUserID uuid.UUID `json:"holder_user_id"`
+	Limit        int32     `json:"limit"`
+}
+
+type ListHeldCredentialsRow struct {
+	ID                     uuid.UUID          `json:"id"`
+	SchemaID               uuid.UUID          `json:"schema_id"`
+	SchemaName             string             `json:"schema_name"`
+	IssuerOrganizationID   uuid.UUID          `json:"issuer_organization_id"`
+	IssuerOrganizationName string             `json:"issuer_organization_name"`
+	HolderUserID           uuid.UUID          `json:"holder_user_id"`
+	HolderUsername         string             `json:"holder_username"`
+	IssuedAt               pgtype.Timestamptz `json:"issued_at"`
+}
+
+func (q *Queries) ListHeldCredentials(ctx context.Context, arg ListHeldCredentialsParams) ([]ListHeldCredentialsRow, error) {
+	rows, err := q.db.Query(ctx, listHeldCredentials, arg.HolderUserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHeldCredentialsRow
+	for rows.Next() {
+		var i ListHeldCredentialsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.IssuerOrganizationID,
+			&i.IssuerOrganizationName,
+			&i.HolderUserID,
+			&i.HolderUsername,
+			&i.IssuedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHeldCredentialsAfter = `-- name: ListHeldCredentialsAfter :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.holder_user_id = $1 AND c.id > $2
+ORDER BY c.id ASC
+LIMIT $3
+`
+
+type ListHeldCredentialsAfterParams struct {
+	HolderUserID uuid.UUID `json:"holder_user_id"`
+	ID           uuid.UUID `json:"id"`
+	Limit        int32     `json:"limit"`
+}
+
+type ListHeldCredentialsAfterRow struct {
+	ID                     uuid.UUID          `json:"id"`
+	SchemaID               uuid.UUID          `json:"schema_id"`
+	SchemaName             string             `json:"schema_name"`
+	IssuerOrganizationID   uuid.UUID          `json:"issuer_organization_id"`
+	IssuerOrganizationName string             `json:"issuer_organization_name"`
+	HolderUserID           uuid.UUID          `json:"holder_user_id"`
+	HolderUsername         string             `json:"holder_username"`
+	IssuedAt               pgtype.Timestamptz `json:"issued_at"`
+}
+
+func (q *Queries) ListHeldCredentialsAfter(ctx context.Context, arg ListHeldCredentialsAfterParams) ([]ListHeldCredentialsAfterRow, error) {
+	rows, err := q.db.Query(ctx, listHeldCredentialsAfter, arg.HolderUserID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHeldCredentialsAfterRow
+	for rows.Next() {
+		var i ListHeldCredentialsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.IssuerOrganizationID,
+			&i.IssuerOrganizationName,
+			&i.HolderUserID,
+			&i.HolderUsername,
+			&i.IssuedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIssuedCredentials = `-- name: ListIssuedCredentials :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.issuer_organization_id = $1
+ORDER BY c.id ASC
+LIMIT $2
+`
+
+type ListIssuedCredentialsParams struct {
+	IssuerOrganizationID uuid.UUID `json:"issuer_organization_id"`
+	Limit                int32     `json:"limit"`
+}
+
+type ListIssuedCredentialsRow struct {
+	ID                     uuid.UUID          `json:"id"`
+	SchemaID               uuid.UUID          `json:"schema_id"`
+	SchemaName             string             `json:"schema_name"`
+	IssuerOrganizationID   uuid.UUID          `json:"issuer_organization_id"`
+	IssuerOrganizationName string             `json:"issuer_organization_name"`
+	HolderUserID           uuid.UUID          `json:"holder_user_id"`
+	HolderUsername         string             `json:"holder_username"`
+	IssuedAt               pgtype.Timestamptz `json:"issued_at"`
+}
+
+func (q *Queries) ListIssuedCredentials(ctx context.Context, arg ListIssuedCredentialsParams) ([]ListIssuedCredentialsRow, error) {
+	rows, err := q.db.Query(ctx, listIssuedCredentials, arg.IssuerOrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIssuedCredentialsRow
+	for rows.Next() {
+		var i ListIssuedCredentialsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.IssuerOrganizationID,
+			&i.IssuerOrganizationName,
+			&i.HolderUserID,
+			&i.HolderUsername,
+			&i.IssuedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIssuedCredentialsAfter = `-- name: ListIssuedCredentialsAfter :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.issuer_organization_id = $1 AND c.id > $2
+ORDER BY c.id ASC
+LIMIT $3
+`
+
+type ListIssuedCredentialsAfterParams struct {
+	IssuerOrganizationID uuid.UUID `json:"issuer_organization_id"`
+	ID                   uuid.UUID `json:"id"`
+	Limit                int32     `json:"limit"`
+}
+
+type ListIssuedCredentialsAfterRow struct {
+	ID                     uuid.UUID          `json:"id"`
+	SchemaID               uuid.UUID          `json:"schema_id"`
+	SchemaName             string             `json:"schema_name"`
+	IssuerOrganizationID   uuid.UUID          `json:"issuer_organization_id"`
+	IssuerOrganizationName string             `json:"issuer_organization_name"`
+	HolderUserID           uuid.UUID          `json:"holder_user_id"`
+	HolderUsername         string             `json:"holder_username"`
+	IssuedAt               pgtype.Timestamptz `json:"issued_at"`
+}
+
+func (q *Queries) ListIssuedCredentialsAfter(ctx context.Context, arg ListIssuedCredentialsAfterParams) ([]ListIssuedCredentialsAfterRow, error) {
+	rows, err := q.db.Query(ctx, listIssuedCredentialsAfter, arg.IssuerOrganizationID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIssuedCredentialsAfterRow
+	for rows.Next() {
+		var i ListIssuedCredentialsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.IssuerOrganizationID,
+			&i.IssuerOrganizationName,
+			&i.HolderUserID,
+			&i.HolderUsername,
+			&i.IssuedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQualificationSchemas = `-- name: ListQualificationSchemas :many
+SELECT id, organization_id, name, claims, created_at
+FROM qualification_schemas
+WHERE organization_id = $1
+ORDER BY id ASC
+LIMIT $2
+`
+
+type ListQualificationSchemasParams struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Limit          int32     `json:"limit"`
+}
+
+func (q *Queries) ListQualificationSchemas(ctx context.Context, arg ListQualificationSchemasParams) ([]QualificationSchema, error) {
+	rows, err := q.db.Query(ctx, listQualificationSchemas, arg.OrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QualificationSchema
+	for rows.Next() {
+		var i QualificationSchema
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Claims,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQualificationSchemasAfter = `-- name: ListQualificationSchemasAfter :many
+SELECT id, organization_id, name, claims, created_at
+FROM qualification_schemas
+WHERE organization_id = $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type ListQualificationSchemasAfterParams struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	ID             uuid.UUID `json:"id"`
+	Limit          int32     `json:"limit"`
+}
+
+func (q *Queries) ListQualificationSchemasAfter(ctx context.Context, arg ListQualificationSchemasAfterParams) ([]QualificationSchema, error) {
+	rows, err := q.db.Query(ctx, listQualificationSchemasAfter, arg.OrganizationID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QualificationSchema
+	for rows.Next() {
+		var i QualificationSchema
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Claims,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

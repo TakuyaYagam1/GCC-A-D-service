@@ -38,6 +38,7 @@ const (
 	peerMessagePurpose       = "federation.peer-approval"
 	peerMessageDomain        = "skills:federation:peer:v1\x00"
 )
+const peerRequestCursorPrefix = "req1."
 
 type BLSPrivateKey [BLSPrivateKeySize]byte
 
@@ -122,6 +123,19 @@ func (id PeerRequestID) UUID() uuid.UUID {
 	return uuid.UUID(id)
 }
 
+func EncodePeerRequestCursor(id PeerRequestID) string {
+	value := uuid.UUID(id)
+	return peerRequestCursorPrefix + base64.RawURLEncoding.EncodeToString(value[:])
+}
+
+func ParsePeerRequestCursor(value string) (PeerRequestID, error) {
+	id, err := parseCursor(value, peerRequestCursorPrefix)
+	if err != nil {
+		return PeerRequestID{}, err
+	}
+	return PeerRequestID(id), nil
+}
+
 type PeerRequestStatus string
 
 const (
@@ -142,6 +156,12 @@ type PeerRequest struct {
 	CreatedAt          time.Time
 	Status             PeerRequestStatus
 	Approvals          []PeerApproval
+}
+
+type PeerRequestSummary struct {
+	Request              PeerRequest
+	OrganizationName     OrganizationName
+	PeerOrganizationName OrganizationName
 }
 
 func (request PeerRequest) Message() PeerMessage {
@@ -166,6 +186,14 @@ type FederationEdge struct {
 	Kind      FederationEdgeKind
 	RequestID PeerRequestID
 	CreatedAt time.Time
+}
+
+type FederationPeer struct {
+	OrganizationID OrgID
+	PeerID         OrgID
+	PeerName       OrganizationName
+	Recovery       bool
+	CreatedAt      time.Time
 }
 
 type PeerMessage struct {

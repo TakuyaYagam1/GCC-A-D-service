@@ -133,6 +133,69 @@ func (s *FederationStore) GetPeerRequest(ctx context.Context, requestID domain.P
 	return request, nil
 }
 
+func (s *FederationStore) ListPeerRequests(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	after *domain.PeerRequestID,
+	limit int,
+) ([]domain.PeerRequestSummary, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.PeerRequestSummary, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.ListPeerRequestsForOrganization(ctx, sqlc.ListPeerRequestsForOrganizationParams{
+			OwnerOrganizationID: uuid.UUID(organizationID),
+			Limit:               int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list peer requests: %w", err)
+		}
+		for _, row := range rows {
+			request, err := peerRequestFromValues(
+				row.ID, row.OwnerOrganizationID, row.DelegateOrganizationID,
+				row.Status, row.CreatedAt.Time, row.ExpiresAt.Time,
+			)
+			if err != nil {
+				return nil, false, err
+			}
+			items = append(items, domain.PeerRequestSummary{
+				Request:              request,
+				OrganizationName:     domain.OrganizationName(row.OwnerOrganizationName),
+				PeerOrganizationName: domain.OrganizationName(row.DelegateOrganizationName),
+			})
+		}
+	} else {
+		rows, err := s.queries.ListPeerRequestsForOrganizationAfter(ctx, sqlc.ListPeerRequestsForOrganizationAfterParams{
+			OwnerOrganizationID: uuid.UUID(organizationID),
+			ID:                  uuid.UUID(*after),
+			Limit:               int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list peer requests after cursor: %w", err)
+		}
+		for _, row := range rows {
+			request, err := peerRequestFromValues(
+				row.ID, row.OwnerOrganizationID, row.DelegateOrganizationID,
+				row.Status, row.CreatedAt.Time, row.ExpiresAt.Time,
+			)
+			if err != nil {
+				return nil, false, err
+			}
+			items = append(items, domain.PeerRequestSummary{
+				Request:              request,
+				OrganizationName:     domain.OrganizationName(row.OwnerOrganizationName),
+				PeerOrganizationName: domain.OrganizationName(row.DelegateOrganizationName),
+			})
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
 func (s *FederationStore) AddPeerApproval(
 	ctx context.Context,
 	requestID domain.PeerRequestID,
@@ -310,6 +373,59 @@ func (s *FederationStore) ListEdges(
 				return nil, false, err
 			}
 			items = append(items, edge)
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
+func (s *FederationStore) ListPeers(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	after *domain.OrgID,
+	limit int,
+) ([]domain.FederationPeer, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.FederationPeer, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.ListFederationPeers(ctx, sqlc.ListFederationPeersParams{
+			OwnerOrganizationID: uuid.UUID(organizationID),
+			Limit:               int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list federation peers: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, domain.FederationPeer{
+				OrganizationID: domain.OrgID(row.OwnerOrganizationID),
+				PeerID:         domain.OrgID(row.DelegateOrganizationID),
+				PeerName:       domain.OrganizationName(row.DelegateOrganizationName),
+				Recovery:       row.Kind == string(domain.FederationEdgeRecovery),
+				CreatedAt:      row.CreatedAt.Time,
+			})
+		}
+	} else {
+		rows, err := s.queries.ListFederationPeersAfter(ctx, sqlc.ListFederationPeersAfterParams{
+			OwnerOrganizationID:    uuid.UUID(organizationID),
+			DelegateOrganizationID: uuid.UUID(*after),
+			Limit:                  int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list federation peers after cursor: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, domain.FederationPeer{
+				OrganizationID: domain.OrgID(row.OwnerOrganizationID),
+				PeerID:         domain.OrgID(row.DelegateOrganizationID),
+				PeerName:       domain.OrganizationName(row.DelegateOrganizationName),
+				Recovery:       row.Kind == string(domain.FederationEdgeRecovery),
+				CreatedAt:      row.CreatedAt.Time,
+			})
 		}
 	}
 	hasMore := len(items) > limit

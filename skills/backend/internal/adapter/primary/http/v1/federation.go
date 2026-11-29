@@ -127,6 +127,71 @@ func (h *Handler) ListFederationEdges(ctx context.Context, params api.ListFedera
 	return result, nil
 }
 
+func (h *Handler) ListPeerRequests(ctx context.Context, params api.ListPeerRequestsParams) (*api.PeerRequestSummaryList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	requests, nextCursor, err := h.features.Federation.ListPeerRequests(
+		ctx,
+		userID,
+		domain.OrgID(params.OrganizationID),
+		params.Limit.Or(50),
+		params.Cursor.Value,
+	)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.PeerRequestSummary, len(requests))
+	for index, request := range requests {
+		items[index] = api.PeerRequestSummary{
+			ID:                   request.Request.ID.UUID(),
+			OrganizationID:       uuid.UUID(request.Request.OrganizationID),
+			OrganizationName:     string(request.OrganizationName),
+			PeerOrganizationID:   uuid.UUID(request.Request.PeerOrganizationID),
+			PeerOrganizationName: string(request.PeerOrganizationName),
+			Status:               api.PeerRequestSummaryStatus(request.Request.Status),
+			CreatedAt:            request.Request.CreatedAt,
+			ExpiresAt:            request.Request.ExpiresAt,
+		}
+	}
+	return &api.PeerRequestSummaryList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
+func (h *Handler) ListFederationPeers(ctx context.Context, params api.ListFederationPeersParams) (*api.FederationPeerList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	peers, nextCursor, err := h.features.Federation.ListPeers(
+		ctx,
+		userID,
+		domain.OrgID(params.OrganizationID),
+		params.Limit.Or(50),
+		params.Cursor.Value,
+	)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.FederationPeer, len(peers))
+	for index, peer := range peers {
+		items[index] = api.FederationPeer{
+			OrganizationID:       uuid.UUID(peer.OrganizationID),
+			PeerOrganizationID:   uuid.UUID(peer.PeerID),
+			PeerOrganizationName: string(peer.PeerName),
+			RecoveryEnabled:      peer.Recovery,
+			CreatedAt:            peer.CreatedAt,
+		}
+	}
+	return &api.FederationPeerList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
 func (h *Handler) PromotePeerToRecovery(ctx context.Context, params api.PromotePeerToRecoveryParams) error {
 	current, err := middleware.CurrentPrincipal(ctx)
 	if err != nil {

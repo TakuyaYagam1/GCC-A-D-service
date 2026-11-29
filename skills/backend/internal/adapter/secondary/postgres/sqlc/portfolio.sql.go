@@ -51,3 +51,80 @@ func (q *Queries) GetPortfolioByID(ctx context.Context, id uuid.UUID) (Portfolio
 	)
 	return i, err
 }
+
+const listOwnedPortfolios = `-- name: ListOwnedPortfolios :many
+SELECT id, owner_user_id, name, created_at
+FROM portfolios
+WHERE owner_user_id = $1
+ORDER BY id ASC
+LIMIT $2
+`
+
+type ListOwnedPortfoliosParams struct {
+	OwnerUserID uuid.UUID `json:"owner_user_id"`
+	Limit       int32     `json:"limit"`
+}
+
+func (q *Queries) ListOwnedPortfolios(ctx context.Context, arg ListOwnedPortfoliosParams) ([]Portfolio, error) {
+	rows, err := q.db.Query(ctx, listOwnedPortfolios, arg.OwnerUserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Portfolio
+	for rows.Next() {
+		var i Portfolio
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerUserID,
+			&i.Name,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnedPortfoliosAfter = `-- name: ListOwnedPortfoliosAfter :many
+SELECT id, owner_user_id, name, created_at
+FROM portfolios
+WHERE owner_user_id = $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type ListOwnedPortfoliosAfterParams struct {
+	OwnerUserID uuid.UUID `json:"owner_user_id"`
+	ID          uuid.UUID `json:"id"`
+	Limit       int32     `json:"limit"`
+}
+
+func (q *Queries) ListOwnedPortfoliosAfter(ctx context.Context, arg ListOwnedPortfoliosAfterParams) ([]Portfolio, error) {
+	rows, err := q.db.Query(ctx, listOwnedPortfoliosAfter, arg.OwnerUserID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Portfolio
+	for rows.Next() {
+		var i Portfolio
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerUserID,
+			&i.Name,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

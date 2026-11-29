@@ -30,6 +30,18 @@ func (h *Handler) GetCurrentUser(ctx context.Context) (*api.User, error) {
 	return &response, nil
 }
 
+func (h *Handler) ResolveUser(ctx context.Context, params api.ResolveUserParams) (*api.User, error) {
+	if _, err := currentUserID(ctx); err != nil {
+		return nil, err
+	}
+	user, err := h.auth.ResolveUser(ctx, params.Username)
+	if err != nil {
+		return nil, err
+	}
+	response := apiUser(user)
+	return &response, nil
+}
+
 func (h *Handler) RegisterUser(ctx context.Context, request *api.RegisterUserRequest) (*api.User, error) {
 	user, err := h.auth.Register(ctx, request.Username, request.Password)
 	if err != nil {

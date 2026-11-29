@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/base64"
 	"errors"
 	"strings"
 	"time"
@@ -25,6 +26,8 @@ const (
 	holderMessageMaxRunes = 4096
 )
 
+const portfolioCursorPrefix = "por1."
+
 type PortfolioID uuid.UUID
 
 func (id PortfolioID) String() string {
@@ -33,6 +36,19 @@ func (id PortfolioID) String() string {
 
 func ParsePortfolioID(value string) (PortfolioID, error) {
 	id, err := uuid.Parse(value)
+	if err != nil {
+		return PortfolioID{}, err
+	}
+	return PortfolioID(id), nil
+}
+
+func EncodePortfolioCursor(id PortfolioID) string {
+	value := uuid.UUID(id)
+	return portfolioCursorPrefix + base64.RawURLEncoding.EncodeToString(value[:])
+}
+
+func ParsePortfolioCursor(value string) (PortfolioID, error) {
+	id, err := parseCursor(value, portfolioCursorPrefix)
 	if err != nil {
 		return PortfolioID{}, err
 	}

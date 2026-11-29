@@ -31,6 +31,31 @@ func (h *Handler) CreateQualificationSchema(ctx context.Context, request *api.Cr
 	return &response, nil
 }
 
+func (h *Handler) ListQualificationSchemas(ctx context.Context, params api.ListQualificationSchemasParams) (*api.QualificationSchemaList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	schemas, nextCursor, err := h.features.Credential.ListSchemas(
+		ctx,
+		userID,
+		domain.OrgID(params.OrganizationID),
+		params.Limit.Or(50),
+		params.Cursor.Value,
+	)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.QualificationSchema, len(schemas))
+	for index, schema := range schemas {
+		items[index] = qualificationSchemaToAPI(schema)
+	}
+	return &api.QualificationSchemaList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
 func (h *Handler) GetQualificationSchema(ctx context.Context, params api.GetQualificationSchemaParams) (*api.QualificationSchema, error) {
 	schema, err := h.features.Credential.Schema(ctx, domain.QualificationSchemaID(params.SchemaID))
 	if err != nil {
@@ -60,6 +85,36 @@ func (h *Handler) GetCredential(ctx context.Context, params api.GetCredentialPar
 	}
 	response := credentialToAPI(credential)
 	return &response, nil
+}
+
+func (h *Handler) ListIssuedCredentials(ctx context.Context, params api.ListIssuedCredentialsParams) (*api.CredentialSummaryList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	credentials, nextCursor, err := h.features.Credential.ListIssued(
+		ctx,
+		userID,
+		domain.OrgID(params.OrganizationID),
+		params.Limit.Or(50),
+		params.Cursor.Value,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return credentialSummaryList(credentials, nextCursor), nil
+}
+
+func (h *Handler) ListHeldCredentials(ctx context.Context, params api.ListHeldCredentialsParams) (*api.CredentialSummaryList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	credentials, nextCursor, err := h.features.Credential.ListHeld(ctx, userID, params.Limit.Or(50), params.Cursor.Value)
+	if err != nil {
+		return nil, err
+	}
+	return credentialSummaryList(credentials, nextCursor), nil
 }
 
 func (h *Handler) GetPublicCredentialProof(ctx context.Context, params api.GetPublicCredentialProofParams) (*api.CredentialProof, error) {
@@ -133,6 +188,26 @@ func (h *Handler) ReadCredentialEvidence(ctx context.Context, params api.ReadCre
 		CredentialID: params.CredentialID,
 		EvidenceNote: evidence,
 	}, nil
+}
+
+func credentialSummaryList(credentials []domain.CredentialSummary, nextCursor string) *api.CredentialSummaryList {
+	items := make([]api.CredentialSummary, len(credentials))
+	for index, credential := range credentials {
+		items[index] = api.CredentialSummary{
+			ID:                     uuid.UUID(credential.ID),
+			SchemaID:               uuid.UUID(credential.SchemaID),
+			SchemaName:             credential.SchemaName,
+			IssuerOrganizationID:   uuid.UUID(credential.IssuerOrganizationID),
+			IssuerOrganizationName: string(credential.IssuerOrganizationName),
+			HolderID:               uuid.UUID(credential.HolderID),
+			HolderUsername:         string(credential.HolderUsername),
+			IssuedAt:               credential.IssuedAt,
+		}
+	}
+	return &api.CredentialSummaryList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}
 }
 
 func qualificationSchemaToAPI(schema domain.QualificationSchema) api.QualificationSchema {

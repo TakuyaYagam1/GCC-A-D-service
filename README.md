@@ -14,10 +14,10 @@ through signed recovery capsules.
 
 ## Vulnerabilities
 
-| ID | Chain | Target field |
-| --- | --- | --- |
-| V1 | Credential relabeling and cross-root Merkle disclosure proof confusion | `evidence_note` |
-| V2 | TAR symlink traversal through the isolated preview service | `holder_message` |
-| V3 | BLS rogue-key federation edge forgery and transferable recovery capsule | `audit_phrase` |
+| ID  | Chain                                                                   | Target field     |
+| --- | ----------------------------------------------------------------------- | ---------------- |
+| V1  | Credential relabeling and cross-root Merkle disclosure proof confusion  | `evidence_note`  |
+| V2  | TAR symlink traversal through the isolated preview service              | `holder_message` |
+| V3  | BLS rogue-key federation edge forgery and transferable recovery capsule | `audit_phrase`   |
 
-Author: [TakuyaYagam1](https://t.me/TakuyaYagam1)
+Author: [TakuyaYagam1](https://discord.com/users/515248696812634117)

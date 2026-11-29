@@ -399,6 +399,84 @@ func (q *Queries) MarkOrganizationInvitationConsumed(ctx context.Context, arg Ma
 	return result.RowsAffected(), nil
 }
 
+const searchOrganizations = `-- name: SearchOrganizations :many
+SELECT id, name
+FROM organizations
+WHERE name ILIKE $1::text || '%'
+ORDER BY id ASC
+LIMIT $2
+`
+
+type SearchOrganizationsParams struct {
+	Query    string `json:"query"`
+	PageSize int32  `json:"page_size"`
+}
+
+type SearchOrganizationsRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) SearchOrganizations(ctx context.Context, arg SearchOrganizationsParams) ([]SearchOrganizationsRow, error) {
+	rows, err := q.db.Query(ctx, searchOrganizations, arg.Query, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchOrganizationsRow
+	for rows.Next() {
+		var i SearchOrganizationsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchOrganizationsAfter = `-- name: SearchOrganizationsAfter :many
+SELECT id, name
+FROM organizations
+WHERE name ILIKE $1::text || '%'
+  AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type SearchOrganizationsAfterParams struct {
+	Query    string    `json:"query"`
+	AfterID  uuid.UUID `json:"after_id"`
+	PageSize int32     `json:"page_size"`
+}
+
+type SearchOrganizationsAfterRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) SearchOrganizationsAfter(ctx context.Context, arg SearchOrganizationsAfterParams) ([]SearchOrganizationsAfterRow, error) {
+	rows, err := q.db.Query(ctx, searchOrganizationsAfter, arg.Query, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchOrganizationsAfterRow
+	for rows.Next() {
+		var i SearchOrganizationsAfterRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setOrganizationMemberRole = `-- name: SetOrganizationMemberRole :execrows
 UPDATE organization_memberships
 SET role = $3

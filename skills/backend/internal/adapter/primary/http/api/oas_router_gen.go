@@ -11,13 +11,16 @@ import (
 )
 
 var (
+	rn47AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
+	rn63AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
 	rn45AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
+		"GET": "Authorization",
 	}
-	rn61AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
-	}
-	rn53AllowedHeaders = map[string]string{
+	rn55AllowedHeaders = map[string]string{
 		"GET": "Authorization,X-Evidence-Grant",
 	}
 	rn22AllowedHeaders = map[string]string{
@@ -36,10 +39,14 @@ var (
 		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
+	rn65AllowedHeaders = map[string]string{
+		"GET": "Authorization",
+	}
 	rn7AllowedHeaders = map[string]string{
 		"GET": "Authorization",
 	}
 	rn42AllowedHeaders = map[string]string{
+		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
 	rn43AllowedHeaders = map[string]string{
@@ -48,7 +55,7 @@ var (
 	rn40AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn52AllowedHeaders = map[string]string{
+	rn54AllowedHeaders = map[string]string{
 		"POST": "Authorization",
 	}
 	rn38AllowedHeaders = map[string]string{
@@ -57,28 +64,35 @@ var (
 	rn10AllowedHeaders = map[string]string{
 		"POST": "Authorization",
 	}
-	rn8AllowedHeaders = map[string]string{
-		"POST": "Authorization,Content-Type",
-	}
 	rn44AllowedHeaders = map[string]string{
 		"GET": "Authorization",
 	}
-	rn63AllowedHeaders = map[string]string{
+	rn8AllowedHeaders = map[string]string{
+		"POST": "Authorization,Content-Type",
+	}
+	rn46AllowedHeaders = map[string]string{
+		"GET": "Authorization",
+	}
+	rn67AllowedHeaders = map[string]string{
 		"PATCH": "Authorization,Content-Type",
 	}
 	rn12AllowedHeaders = map[string]string{
+		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
 	rn15AllowedHeaders = map[string]string{
+		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
 	rn19AllowedHeaders = map[string]string{
+		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
 	rn5AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
 	rn14AllowedHeaders = map[string]string{
+		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
 	rn31AllowedHeaders = map[string]string{
@@ -87,10 +101,13 @@ var (
 	rn41AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn49AllowedHeaders = map[string]string{
+	rn51AllowedHeaders = map[string]string{
 		"POST": "Authorization",
 	}
-	rn55AllowedHeaders = map[string]string{
+	rn57AllowedHeaders = map[string]string{
+		"GET": "Authorization",
+	}
+	rn64AllowedHeaders = map[string]string{
 		"GET": "Authorization",
 	}
 	rn17AllowedHeaders = map[string]string{
@@ -99,7 +116,7 @@ var (
 	rn18AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn57AllowedHeaders = map[string]string{
+	rn59AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
 )
@@ -207,7 +224,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn45AllowedHeaders,
+										allowedHeaders: rn47AllowedHeaders,
 										acceptPost:     "application/json",
 										acceptPatch:    "",
 									})
@@ -296,7 +313,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn61AllowedHeaders,
+										allowedHeaders: rn63AllowedHeaders,
 										acceptPost:     "application/json",
 										acceptPatch:    "",
 									})
@@ -309,33 +326,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 					}
 
-				case 'c': // Prefix: "credentials/"
+				case 'c': // Prefix: "credentials"
 
-					if l := len("credentials/"); len(elem) >= l && elem[0:l] == "credentials/" {
+					if l := len("credentials"); len(elem) >= l && elem[0:l] == "credentials" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
-					// Param: "credential_id"
-					// Match until "/"
-					idx := strings.IndexByte(elem, '/')
-					if idx < 0 {
-						idx = len(elem)
-					}
-					args[0] = elem[:idx]
-					elem = elem[idx:]
-
 					if len(elem) == 0 {
 						switch r.Method {
 						case "GET":
-							s.handleGetCredentialRequest([1]string{
-								args[0],
-							}, elemIsEscaped, w, r)
+							s.handleListHeldCredentialsRequest([0]string{}, elemIsEscaped, w, r)
 						default:
 							s.notAllowed(w, r, notAllowedParams{
 								allowedMethods: "GET",
-								allowedHeaders: nil,
+								allowedHeaders: rn45AllowedHeaders,
 								acceptPost:     "",
 								acceptPatch:    "",
 							})
@@ -352,68 +358,36 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							break
 						}
 
+						// Param: "credential_id"
+						// Match until "/"
+						idx := strings.IndexByte(elem, '/')
+						if idx < 0 {
+							idx = len(elem)
+						}
+						args[0] = elem[:idx]
+						elem = elem[idx:]
+
 						if len(elem) == 0 {
-							break
+							switch r.Method {
+							case "GET":
+								s.handleGetCredentialRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, notAllowedParams{
+									allowedMethods: "GET",
+									allowedHeaders: nil,
+									acceptPost:     "",
+									acceptPatch:    "",
+								})
+							}
+
+							return
 						}
 						switch elem[0] {
-						case 'e': // Prefix: "evidence"
+						case '/': // Prefix: "/"
 
-							if l := len("evidence"); len(elem) >= l && elem[0:l] == "evidence" {
-								elem = elem[l:]
-							} else {
-								break
-							}
-
-							if len(elem) == 0 {
-								switch r.Method {
-								case "GET":
-									s.handleReadCredentialEvidenceRequest([1]string{
-										args[0],
-									}, elemIsEscaped, w, r)
-								default:
-									s.notAllowed(w, r, notAllowedParams{
-										allowedMethods: "GET",
-										allowedHeaders: rn53AllowedHeaders,
-										acceptPost:     "",
-										acceptPatch:    "",
-									})
-								}
-
-								return
-							}
-							switch elem[0] {
-							case '-': // Prefix: "-grants"
-
-								if l := len("-grants"); len(elem) >= l && elem[0:l] == "-grants" {
-									elem = elem[l:]
-								} else {
-									break
-								}
-
-								if len(elem) == 0 {
-									// Leaf node.
-									switch r.Method {
-									case "POST":
-										s.handleExchangeEvidenceGrantRequest([1]string{
-											args[0],
-										}, elemIsEscaped, w, r)
-									default:
-										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "POST",
-											allowedHeaders: rn22AllowedHeaders,
-											acceptPost:     "application/json",
-											acceptPatch:    "",
-										})
-									}
-
-									return
-								}
-
-							}
-
-						case 'p': // Prefix: "proofs/"
-
-							if l := len("proofs/"); len(elem) >= l && elem[0:l] == "proofs/" {
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
 								break
@@ -423,35 +397,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								break
 							}
 							switch elem[0] {
-							case 'h': // Prefix: "holder/"
+							case 'e': // Prefix: "evidence"
 
-								if l := len("holder/"); len(elem) >= l && elem[0:l] == "holder/" {
+								if l := len("evidence"); len(elem) >= l && elem[0:l] == "evidence" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
-								// Param: "claim_name"
-								// Leaf parameter, slashes are prohibited
-								idx := strings.IndexByte(elem, '/')
-								if idx >= 0 {
-									break
-								}
-								args[1] = elem
-								elem = ""
-
 								if len(elem) == 0 {
-									// Leaf node.
 									switch r.Method {
 									case "GET":
-										s.handleGetHolderCredentialProofRequest([2]string{
+										s.handleReadCredentialEvidenceRequest([1]string{
 											args[0],
-											args[1],
 										}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
 											allowedMethods: "GET",
-											allowedHeaders: rn28AllowedHeaders,
+											allowedHeaders: rn55AllowedHeaders,
 											acceptPost:     "",
 											acceptPatch:    "",
 										})
@@ -459,42 +422,122 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+								switch elem[0] {
+								case '-': // Prefix: "-grants"
 
-							case 'p': // Prefix: "public/"
+									if l := len("-grants"); len(elem) >= l && elem[0:l] == "-grants" {
+										elem = elem[l:]
+									} else {
+										break
+									}
 
-								if l := len("public/"); len(elem) >= l && elem[0:l] == "public/" {
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "POST":
+											s.handleExchangeEvidenceGrantRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, notAllowedParams{
+												allowedMethods: "POST",
+												allowedHeaders: rn22AllowedHeaders,
+												acceptPost:     "application/json",
+												acceptPatch:    "",
+											})
+										}
+
+										return
+									}
+
+								}
+
+							case 'p': // Prefix: "proofs/"
+
+								if l := len("proofs/"); len(elem) >= l && elem[0:l] == "proofs/" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
-								// Param: "claim_name"
-								// Leaf parameter, slashes are prohibited
-								idx := strings.IndexByte(elem, '/')
-								if idx >= 0 {
+								if len(elem) == 0 {
 									break
 								}
-								args[1] = elem
-								elem = ""
+								switch elem[0] {
+								case 'h': // Prefix: "holder/"
 
-								if len(elem) == 0 {
-									// Leaf node.
-									switch r.Method {
-									case "GET":
-										s.handleGetPublicCredentialProofRequest([2]string{
-											args[0],
-											args[1],
-										}, elemIsEscaped, w, r)
-									default:
-										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "GET",
-											allowedHeaders: nil,
-											acceptPost:     "",
-											acceptPatch:    "",
-										})
+									if l := len("holder/"); len(elem) >= l && elem[0:l] == "holder/" {
+										elem = elem[l:]
+									} else {
+										break
 									}
 
-									return
+									// Param: "claim_name"
+									// Leaf parameter, slashes are prohibited
+									idx := strings.IndexByte(elem, '/')
+									if idx >= 0 {
+										break
+									}
+									args[1] = elem
+									elem = ""
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetHolderCredentialProofRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, notAllowedParams{
+												allowedMethods: "GET",
+												allowedHeaders: rn28AllowedHeaders,
+												acceptPost:     "",
+												acceptPatch:    "",
+											})
+										}
+
+										return
+									}
+
+								case 'p': // Prefix: "public/"
+
+									if l := len("public/"); len(elem) >= l && elem[0:l] == "public/" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									// Param: "claim_name"
+									// Leaf parameter, slashes are prohibited
+									idx := strings.IndexByte(elem, '/')
+									if idx >= 0 {
+										break
+									}
+									args[1] = elem
+									elem = ""
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetPublicCredentialProofRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, notAllowedParams{
+												allowedMethods: "GET",
+												allowedHeaders: nil,
+												acceptPost:     "",
+												acceptPatch:    "",
+											})
+										}
+
+										return
+									}
+
 								}
 
 							}
@@ -587,6 +630,37 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							break
 						}
 
+						if len(elem) == 0 {
+							break
+						}
+						switch elem[0] {
+						case 'd': // Prefix: "directory"
+							origElem := elem
+							if l := len("directory"); len(elem) >= l && elem[0:l] == "directory" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "GET":
+									s.handleSearchOrganizationDirectoryRequest([0]string{}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, notAllowedParams{
+										allowedMethods: "GET",
+										allowedHeaders: rn65AllowedHeaders,
+										acceptPost:     "",
+										acceptPatch:    "",
+									})
+								}
+
+								return
+							}
+
+							elem = origElem
+						}
 						// Param: "organization_id"
 						// Match until "/"
 						idx := strings.IndexByte(elem, '/')
@@ -637,13 +711,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch r.Method {
+									case "GET":
+										s.handleListIssuedCredentialsRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
 									case "POST":
 										s.handleIssueCredentialRequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "POST",
+											allowedMethods: "GET,POST",
 											allowedHeaders: rn42AllowedHeaders,
 											acceptPost:     "application/json",
 											acceptPatch:    "",
@@ -764,7 +842,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												default:
 													s.notAllowed(w, r, notAllowedParams{
 														allowedMethods: "POST",
-														allowedHeaders: rn52AllowedHeaders,
+														allowedHeaders: rn54AllowedHeaders,
 														acceptPost:     "",
 														acceptPatch:    "",
 													})
@@ -873,6 +951,33 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									}
 
+								case 'p': // Prefix: "peers"
+
+									if l := len("peers"); len(elem) >= l && elem[0:l] == "peers" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleListFederationPeersRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, notAllowedParams{
+												allowedMethods: "GET",
+												allowedHeaders: rn44AllowedHeaders,
+												acceptPost:     "",
+												acceptPatch:    "",
+											})
+										}
+
+										return
+									}
+
 								}
 
 							case 'i': // Prefix: "invitations"
@@ -919,7 +1024,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									default:
 										s.notAllowed(w, r, notAllowedParams{
 											allowedMethods: "GET",
-											allowedHeaders: rn44AllowedHeaders,
+											allowedHeaders: rn46AllowedHeaders,
 											acceptPost:     "",
 											acceptPatch:    "",
 										})
@@ -956,7 +1061,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										default:
 											s.notAllowed(w, r, notAllowedParams{
 												allowedMethods: "PATCH",
-												allowedHeaders: rn63AllowedHeaders,
+												allowedHeaders: rn67AllowedHeaders,
 												acceptPost:     "",
 												acceptPatch:    "application/json",
 											})
@@ -978,13 +1083,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch r.Method {
+									case "GET":
+										s.handleListPeerRequestsRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
 									case "POST":
 										s.handleCreatePeerRequestRequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "POST",
+											allowedMethods: "GET,POST",
 											allowedHeaders: rn12AllowedHeaders,
 											acceptPost:     "application/json",
 											acceptPatch:    "",
@@ -1005,13 +1114,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch r.Method {
+									case "GET":
+										s.handleListQualificationSchemasRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
 									case "POST":
 										s.handleCreateQualificationSchemaRequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "POST",
+											allowedMethods: "GET,POST",
 											allowedHeaders: rn15AllowedHeaders,
 											acceptPost:     "application/json",
 											acceptPatch:    "",
@@ -1032,13 +1145,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch r.Method {
+									case "GET":
+										s.handleListVaultRecordsRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
 									case "POST":
 										s.handleCreateVaultRecordRequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
 										s.notAllowed(w, r, notAllowedParams{
-											allowedMethods: "POST",
+											allowedMethods: "GET,POST",
 											allowedHeaders: rn19AllowedHeaders,
 											acceptPost:     "application/json",
 											acceptPatch:    "",
@@ -1126,11 +1243,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						if len(elem) == 0 {
 							switch r.Method {
+							case "GET":
+								s.handleListPortfoliosRequest([0]string{}, elemIsEscaped, w, r)
 							case "POST":
 								s.handleCreatePortfolioRequest([0]string{}, elemIsEscaped, w, r)
 							default:
 								s.notAllowed(w, r, notAllowedParams{
-									allowedMethods: "POST",
+									allowedMethods: "GET,POST",
 									allowedHeaders: rn14AllowedHeaders,
 									acceptPost:     "application/json",
 									acceptPatch:    "",
@@ -1244,7 +1363,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "POST",
-													allowedHeaders: rn49AllowedHeaders,
+													allowedHeaders: rn51AllowedHeaders,
 													acceptPost:     "",
 													acceptPatch:    "",
 												})
@@ -1271,7 +1390,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "GET",
-													allowedHeaders: rn55AllowedHeaders,
+													allowedHeaders: rn57AllowedHeaders,
 													acceptPost:     "",
 													acceptPatch:    "",
 												})
@@ -1318,6 +1437,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							s.notAllowed(w, r, notAllowedParams{
 								allowedMethods: "GET",
 								allowedHeaders: nil,
+								acceptPost:     "",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
+				case 'u': // Prefix: "users/resolve"
+
+					if l := len("users/resolve"); len(elem) >= l && elem[0:l] == "users/resolve" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleResolveUserRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "GET",
+								allowedHeaders: rn64AllowedHeaders,
 								acceptPost:     "",
 								acceptPatch:    "",
 							})
@@ -1418,7 +1562,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								default:
 									s.notAllowed(w, r, notAllowedParams{
 										allowedMethods: "POST",
-										allowedHeaders: rn57AllowedHeaders,
+										allowedHeaders: rn59AllowedHeaders,
 										acceptPost:     "application/json",
 										acceptPatch:    "",
 									})
@@ -1712,33 +1856,24 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 					}
 
-				case 'c': // Prefix: "credentials/"
+				case 'c': // Prefix: "credentials"
 
-					if l := len("credentials/"); len(elem) >= l && elem[0:l] == "credentials/" {
+					if l := len("credentials"); len(elem) >= l && elem[0:l] == "credentials" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
-					// Param: "credential_id"
-					// Match until "/"
-					idx := strings.IndexByte(elem, '/')
-					if idx < 0 {
-						idx = len(elem)
-					}
-					args[0] = elem[:idx]
-					elem = elem[idx:]
-
 					if len(elem) == 0 {
 						switch method {
 						case "GET":
-							r.name = GetCredentialOperation
-							r.summary = "Read public credential data"
-							r.operationID = "getCredential"
+							r.name = ListHeldCredentialsOperation
+							r.summary = "List credentials held by the current user"
+							r.operationID = "listHeldCredentials"
 							r.operationGroup = ""
-							r.pathPattern = "/api/v1/credentials/{credential_id}"
+							r.pathPattern = "/api/v1/credentials"
 							r.args = args
-							r.count = 1
+							r.count = 0
 							return r, true
 						default:
 							return
@@ -1753,51 +1888,59 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							break
 						}
 
+						// Param: "credential_id"
+						// Match until "/"
+						idx := strings.IndexByte(elem, '/')
+						if idx < 0 {
+							idx = len(elem)
+						}
+						args[0] = elem[:idx]
+						elem = elem[idx:]
+
 						if len(elem) == 0 {
-							break
+							switch method {
+							case "GET":
+								r.name = GetCredentialOperation
+								r.summary = "Read public credential data"
+								r.operationID = "getCredential"
+								r.operationGroup = ""
+								r.pathPattern = "/api/v1/credentials/{credential_id}"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
 						}
 						switch elem[0] {
-						case 'e': // Prefix: "evidence"
+						case '/': // Prefix: "/"
 
-							if l := len("evidence"); len(elem) >= l && elem[0:l] == "evidence" {
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
 								break
 							}
 
 							if len(elem) == 0 {
-								switch method {
-								case "GET":
-									r.name = ReadCredentialEvidenceOperation
-									r.summary = "Read one private evidence value"
-									r.operationID = "readCredentialEvidence"
-									r.operationGroup = ""
-									r.pathPattern = "/api/v1/credentials/{credential_id}/evidence"
-									r.args = args
-									r.count = 1
-									return r, true
-								default:
-									return
-								}
+								break
 							}
 							switch elem[0] {
-							case '-': // Prefix: "-grants"
+							case 'e': // Prefix: "evidence"
 
-								if l := len("-grants"); len(elem) >= l && elem[0:l] == "-grants" {
+								if l := len("evidence"); len(elem) >= l && elem[0:l] == "evidence" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
 								if len(elem) == 0 {
-									// Leaf node.
 									switch method {
-									case "POST":
-										r.name = ExchangeEvidenceGrantOperation
-										r.summary = "Exchange a bounded disclosure for a short-lived evidence grant"
-										r.operationID = "exchangeEvidenceGrant"
+									case "GET":
+										r.name = ReadCredentialEvidenceOperation
+										r.summary = "Read one private evidence value"
+										r.operationID = "readCredentialEvidence"
 										r.operationGroup = ""
-										r.pathPattern = "/api/v1/credentials/{credential_id}/evidence-grants"
+										r.pathPattern = "/api/v1/credentials/{credential_id}/evidence"
 										r.args = args
 										r.count = 1
 										return r, true
@@ -1805,87 +1948,114 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+								switch elem[0] {
+								case '-': // Prefix: "-grants"
 
-							}
+									if l := len("-grants"); len(elem) >= l && elem[0:l] == "-grants" {
+										elem = elem[l:]
+									} else {
+										break
+									}
 
-						case 'p': // Prefix: "proofs/"
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "POST":
+											r.name = ExchangeEvidenceGrantOperation
+											r.summary = "Exchange a bounded disclosure for a short-lived evidence grant"
+											r.operationID = "exchangeEvidenceGrant"
+											r.operationGroup = ""
+											r.pathPattern = "/api/v1/credentials/{credential_id}/evidence-grants"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
 
-							if l := len("proofs/"); len(elem) >= l && elem[0:l] == "proofs/" {
-								elem = elem[l:]
-							} else {
-								break
-							}
+								}
 
-							if len(elem) == 0 {
-								break
-							}
-							switch elem[0] {
-							case 'h': // Prefix: "holder/"
+							case 'p': // Prefix: "proofs/"
 
-								if l := len("holder/"); len(elem) >= l && elem[0:l] == "holder/" {
+								if l := len("proofs/"); len(elem) >= l && elem[0:l] == "proofs/" {
 									elem = elem[l:]
 								} else {
 									break
 								}
 
-								// Param: "claim_name"
-								// Leaf parameter, slashes are prohibited
-								idx := strings.IndexByte(elem, '/')
-								if idx >= 0 {
-									break
-								}
-								args[1] = elem
-								elem = ""
-
 								if len(elem) == 0 {
-									// Leaf node.
-									switch method {
-									case "GET":
-										r.name = GetHolderCredentialProofOperation
-										r.summary = "Get a holder-only claim proof"
-										r.operationID = "getHolderCredentialProof"
-										r.operationGroup = ""
-										r.pathPattern = "/api/v1/credentials/{credential_id}/proofs/holder/{claim_name}"
-										r.args = args
-										r.count = 2
-										return r, true
-									default:
-										return
-									}
-								}
-
-							case 'p': // Prefix: "public/"
-
-								if l := len("public/"); len(elem) >= l && elem[0:l] == "public/" {
-									elem = elem[l:]
-								} else {
 									break
 								}
+								switch elem[0] {
+								case 'h': // Prefix: "holder/"
 
-								// Param: "claim_name"
-								// Leaf parameter, slashes are prohibited
-								idx := strings.IndexByte(elem, '/')
-								if idx >= 0 {
-									break
-								}
-								args[1] = elem
-								elem = ""
-
-								if len(elem) == 0 {
-									// Leaf node.
-									switch method {
-									case "GET":
-										r.name = GetPublicCredentialProofOperation
-										r.summary = "Get a proof for a public claim"
-										r.operationID = "getPublicCredentialProof"
-										r.operationGroup = ""
-										r.pathPattern = "/api/v1/credentials/{credential_id}/proofs/public/{claim_name}"
-										r.args = args
-										r.count = 2
-										return r, true
-									default:
-										return
+									if l := len("holder/"); len(elem) >= l && elem[0:l] == "holder/" {
+										elem = elem[l:]
+									} else {
+										break
 									}
+
+									// Param: "claim_name"
+									// Leaf parameter, slashes are prohibited
+									idx := strings.IndexByte(elem, '/')
+									if idx >= 0 {
+										break
+									}
+									args[1] = elem
+									elem = ""
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "GET":
+											r.name = GetHolderCredentialProofOperation
+											r.summary = "Get a holder-only claim proof"
+											r.operationID = "getHolderCredentialProof"
+											r.operationGroup = ""
+											r.pathPattern = "/api/v1/credentials/{credential_id}/proofs/holder/{claim_name}"
+											r.args = args
+											r.count = 2
+											return r, true
+										default:
+											return
+										}
+									}
+
+								case 'p': // Prefix: "public/"
+
+									if l := len("public/"); len(elem) >= l && elem[0:l] == "public/" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									// Param: "claim_name"
+									// Leaf parameter, slashes are prohibited
+									idx := strings.IndexByte(elem, '/')
+									if idx >= 0 {
+										break
+									}
+									args[1] = elem
+									elem = ""
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "GET":
+											r.name = GetPublicCredentialProofOperation
+											r.summary = "Get a proof for a public claim"
+											r.operationID = "getPublicCredentialProof"
+											r.operationGroup = ""
+											r.pathPattern = "/api/v1/credentials/{credential_id}/proofs/public/{claim_name}"
+											r.args = args
+											r.count = 2
+											return r, true
+										default:
+											return
+										}
+									}
+
 								}
 
 							}
@@ -1985,6 +2155,37 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							break
 						}
 
+						if len(elem) == 0 {
+							break
+						}
+						switch elem[0] {
+						case 'd': // Prefix: "directory"
+							origElem := elem
+							if l := len("directory"); len(elem) >= l && elem[0:l] == "directory" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch method {
+								case "GET":
+									r.name = SearchOrganizationDirectoryOperation
+									r.summary = "Search organizations by name"
+									r.operationID = "searchOrganizationDirectory"
+									r.operationGroup = ""
+									r.pathPattern = "/api/v1/organizations/directory"
+									r.args = args
+									r.count = 0
+									return r, true
+								default:
+									return
+								}
+							}
+
+							elem = origElem
+						}
 						// Param: "organization_id"
 						// Match until "/"
 						idx := strings.IndexByte(elem, '/')
@@ -2033,6 +2234,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch method {
+									case "GET":
+										r.name = ListIssuedCredentialsOperation
+										r.summary = "List credentials issued by an organization"
+										r.operationID = "listIssuedCredentials"
+										r.operationGroup = ""
+										r.pathPattern = "/api/v1/organizations/{organization_id}/credentials"
+										r.args = args
+										r.count = 1
+										return r, true
 									case "POST":
 										r.name = IssueCredentialOperation
 										r.summary = "Issue a credential"
@@ -2254,6 +2464,31 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 									}
 
+								case 'p': // Prefix: "peers"
+
+									if l := len("peers"); len(elem) >= l && elem[0:l] == "peers" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "GET":
+											r.name = ListFederationPeersOperation
+											r.summary = "List named federation peers"
+											r.operationID = "listFederationPeers"
+											r.operationGroup = ""
+											r.pathPattern = "/api/v1/organizations/{organization_id}/federation-peers"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
 								}
 
 							case 'i': // Prefix: "invitations"
@@ -2352,6 +2587,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch method {
+									case "GET":
+										r.name = ListPeerRequestsOperation
+										r.summary = "List federation requests involving an organization"
+										r.operationID = "listPeerRequests"
+										r.operationGroup = ""
+										r.pathPattern = "/api/v1/organizations/{organization_id}/peer-requests"
+										r.args = args
+										r.count = 1
+										return r, true
 									case "POST":
 										r.name = CreatePeerRequestOperation
 										r.summary = "Request federation with a peer organization"
@@ -2377,6 +2621,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch method {
+									case "GET":
+										r.name = ListQualificationSchemasOperation
+										r.summary = "List qualification schemas for an organization"
+										r.operationID = "listQualificationSchemas"
+										r.operationGroup = ""
+										r.pathPattern = "/api/v1/organizations/{organization_id}/qualification-schemas"
+										r.args = args
+										r.count = 1
+										return r, true
 									case "POST":
 										r.name = CreateQualificationSchemaOperation
 										r.summary = "Create a qualification schema"
@@ -2402,6 +2655,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									// Leaf node.
 									switch method {
+									case "GET":
+										r.name = ListVaultRecordsOperation
+										r.summary = "List recovery records for an organization"
+										r.operationID = "listVaultRecords"
+										r.operationGroup = ""
+										r.pathPattern = "/api/v1/organizations/{organization_id}/vault-records"
+										r.args = args
+										r.count = 1
+										return r, true
 									case "POST":
 										r.name = CreateVaultRecordOperation
 										r.summary = "Create a recovery vault record"
@@ -2492,6 +2754,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 						if len(elem) == 0 {
 							switch method {
+							case "GET":
+								r.name = ListPortfoliosOperation
+								r.summary = "List portfolios owned by the current user"
+								r.operationID = "listPortfolios"
+								r.operationGroup = ""
+								r.pathPattern = "/api/v1/portfolios"
+								r.args = args
+								r.count = 0
+								return r, true
 							case "POST":
 								r.name = CreatePortfolioOperation
 								r.summary = "Create an empty portfolio"
@@ -2676,6 +2947,31 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							r.pathPattern = "/api/v1/qualification-schemas/{schema_id}"
 							r.args = args
 							r.count = 1
+							return r, true
+						default:
+							return
+						}
+					}
+
+				case 'u': // Prefix: "users/resolve"
+
+					if l := len("users/resolve"); len(elem) >= l && elem[0:l] == "users/resolve" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "GET":
+							r.name = ResolveUserOperation
+							r.summary = "Resolve an exact username"
+							r.operationID = "resolveUser"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/users/resolve"
+							r.args = args
+							r.count = 0
 							return r, true
 						default:
 							return

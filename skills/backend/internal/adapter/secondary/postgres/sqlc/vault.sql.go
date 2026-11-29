@@ -120,3 +120,108 @@ func (q *Queries) GetVaultRecordMetadata(ctx context.Context, id uuid.UUID) (Get
 	)
 	return i, err
 }
+
+const listVaultRecords = `-- name: ListVaultRecords :many
+SELECT v.id,
+       v.organization_id,
+       v.schema_id,
+       s.name AS schema_name,
+       v.created_at
+FROM vault_records AS v
+JOIN qualification_schemas AS s ON s.id = v.schema_id
+WHERE v.organization_id = $1
+ORDER BY v.id ASC
+LIMIT $2
+`
+
+type ListVaultRecordsParams struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Limit          int32     `json:"limit"`
+}
+
+type ListVaultRecordsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	OrganizationID uuid.UUID          `json:"organization_id"`
+	SchemaID       uuid.UUID          `json:"schema_id"`
+	SchemaName     string             `json:"schema_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListVaultRecords(ctx context.Context, arg ListVaultRecordsParams) ([]ListVaultRecordsRow, error) {
+	rows, err := q.db.Query(ctx, listVaultRecords, arg.OrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVaultRecordsRow
+	for rows.Next() {
+		var i ListVaultRecordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVaultRecordsAfter = `-- name: ListVaultRecordsAfter :many
+SELECT v.id,
+       v.organization_id,
+       v.schema_id,
+       s.name AS schema_name,
+       v.created_at
+FROM vault_records AS v
+JOIN qualification_schemas AS s ON s.id = v.schema_id
+WHERE v.organization_id = $1 AND v.id > $2
+ORDER BY v.id ASC
+LIMIT $3
+`
+
+type ListVaultRecordsAfterParams struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	ID             uuid.UUID `json:"id"`
+	Limit          int32     `json:"limit"`
+}
+
+type ListVaultRecordsAfterRow struct {
+	ID             uuid.UUID          `json:"id"`
+	OrganizationID uuid.UUID          `json:"organization_id"`
+	SchemaID       uuid.UUID          `json:"schema_id"`
+	SchemaName     string             `json:"schema_name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListVaultRecordsAfter(ctx context.Context, arg ListVaultRecordsAfterParams) ([]ListVaultRecordsAfterRow, error) {
+	rows, err := q.db.Query(ctx, listVaultRecordsAfter, arg.OrganizationID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVaultRecordsAfterRow
+	for rows.Next() {
+		var i ListVaultRecordsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.SchemaID,
+			&i.SchemaName,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -115,6 +115,40 @@ func (u *Vault) GetRecord(ctx context.Context, actorID domain.UserID, recordID d
 	return metadata, nil
 }
 
+func (u *Vault) ListRecords(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.VaultRecordSummary, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
+		return nil, "", err
+	}
+	var after *domain.VaultID
+	if cursor != "" {
+		id, err := domain.ParseVaultCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.repository.List(ctx, organizationID, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("list vault records: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("vault repository returned an empty continuation page")
+	}
+	return items, domain.EncodeVaultCursor(items[len(items)-1].Metadata.ID), nil
+}
+
 func (u *Vault) CreateCapsule(
 	ctx context.Context,
 	actorID domain.UserID,

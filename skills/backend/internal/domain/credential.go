@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"strconv"
 	"strings"
@@ -37,6 +38,10 @@ const (
 	credentialSchemaNameMaxBytes = 128
 	credentialClaimNameMaxBytes  = 64
 	credentialMerkleDepth        = CredentialMerkleDepth
+)
+const (
+	qualificationSchemaCursorPrefix = "sch1."
+	credentialCursorPrefix          = "crd1."
 )
 
 type CredentialID uuid.UUID
@@ -109,6 +114,17 @@ type Credential struct {
 	IssuedAt             time.Time
 }
 
+type CredentialSummary struct {
+	ID                     CredentialID
+	SchemaID               QualificationSchemaID
+	SchemaName             string
+	IssuerOrganizationID   OrgID
+	IssuerOrganizationName OrganizationName
+	HolderID               UserID
+	HolderUsername         Username
+	IssuedAt               time.Time
+}
+
 type CredentialDraft struct {
 	SchemaID             QualificationSchemaID
 	IssuerOrganizationID OrgID
@@ -148,6 +164,32 @@ func (id CredentialID) String() string {
 
 func (id QualificationSchemaID) String() string {
 	return uuid.UUID(id).String()
+}
+
+func EncodeQualificationSchemaCursor(id QualificationSchemaID) string {
+	value := uuid.UUID(id)
+	return qualificationSchemaCursorPrefix + base64.RawURLEncoding.EncodeToString(value[:])
+}
+
+func ParseQualificationSchemaCursor(value string) (QualificationSchemaID, error) {
+	id, err := parseCursor(value, qualificationSchemaCursorPrefix)
+	if err != nil {
+		return QualificationSchemaID{}, err
+	}
+	return QualificationSchemaID(id), nil
+}
+
+func EncodeCredentialCursor(id CredentialID) string {
+	value := uuid.UUID(id)
+	return credentialCursorPrefix + base64.RawURLEncoding.EncodeToString(value[:])
+}
+
+func ParseCredentialCursor(value string) (CredentialID, error) {
+	id, err := parseCursor(value, credentialCursorPrefix)
+	if err != nil {
+		return CredentialID{}, err
+	}
+	return CredentialID(id), nil
 }
 
 func NewQualificationSchema(organizationID OrgID, name string, claims []ClaimDefinition) (QualificationSchema, error) {

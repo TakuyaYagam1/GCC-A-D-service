@@ -22,6 +22,39 @@ FROM federation_peer_requests
 WHERE id = $1
 FOR UPDATE;
 
+-- name: ListPeerRequestsForOrganization :many
+SELECT r.id,
+       r.owner_organization_id,
+       owner.name AS owner_organization_name,
+       r.delegate_organization_id,
+       delegate.name AS delegate_organization_name,
+       r.status,
+       r.created_at,
+       r.expires_at
+FROM federation_peer_requests AS r
+JOIN organizations AS owner ON owner.id = r.owner_organization_id
+JOIN organizations AS delegate ON delegate.id = r.delegate_organization_id
+WHERE r.owner_organization_id = $1 OR r.delegate_organization_id = $1
+ORDER BY r.id ASC
+LIMIT $2;
+
+-- name: ListPeerRequestsForOrganizationAfter :many
+SELECT r.id,
+       r.owner_organization_id,
+       owner.name AS owner_organization_name,
+       r.delegate_organization_id,
+       delegate.name AS delegate_organization_name,
+       r.status,
+       r.created_at,
+       r.expires_at
+FROM federation_peer_requests AS r
+JOIN organizations AS owner ON owner.id = r.owner_organization_id
+JOIN organizations AS delegate ON delegate.id = r.delegate_organization_id
+WHERE (r.owner_organization_id = $1 OR r.delegate_organization_id = $1)
+  AND r.id > $2
+ORDER BY r.id ASC
+LIMIT $3;
+
 -- name: ListPeerRequestApprovals :many
 SELECT participant_organization_id, signature
 FROM federation_peer_approvals
@@ -68,6 +101,31 @@ FROM federation_edges
 WHERE owner_organization_id = $1
   AND delegate_organization_id > $2
 ORDER BY delegate_organization_id
+LIMIT $3;
+
+-- name: ListFederationPeers :many
+SELECT e.owner_organization_id,
+       e.delegate_organization_id,
+       o.name AS delegate_organization_name,
+       e.kind,
+       e.created_at
+FROM federation_edges AS e
+JOIN organizations AS o ON o.id = e.delegate_organization_id
+WHERE e.owner_organization_id = $1
+ORDER BY e.delegate_organization_id ASC
+LIMIT $2;
+
+-- name: ListFederationPeersAfter :many
+SELECT e.owner_organization_id,
+       e.delegate_organization_id,
+       o.name AS delegate_organization_name,
+       e.kind,
+       e.created_at
+FROM federation_edges AS e
+JOIN organizations AS o ON o.id = e.delegate_organization_id
+WHERE e.owner_organization_id = $1
+  AND e.delegate_organization_id > $2
+ORDER BY e.delegate_organization_id ASC
 LIMIT $3;
 
 -- name: PromoteFederationEdge :execrows

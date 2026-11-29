@@ -122,6 +122,53 @@ func (s *OrganizationStore) ListForUser(
 	return organizations, len(rows) > limit, nil
 }
 
+func (s *OrganizationStore) Search(
+	ctx context.Context,
+	query domain.OrganizationName,
+	after *domain.OrgID,
+	limit int,
+) ([]domain.OrganizationDirectoryEntry, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.OrganizationDirectoryEntry, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.SearchOrganizations(ctx, sqlc.SearchOrganizationsParams{
+			Query:    string(query),
+			PageSize: int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("search organizations: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, domain.OrganizationDirectoryEntry{
+				ID:   domain.OrgID(row.ID),
+				Name: domain.OrganizationName(row.Name),
+			})
+		}
+	} else {
+		rows, err := s.queries.SearchOrganizationsAfter(ctx, sqlc.SearchOrganizationsAfterParams{
+			Query:    string(query),
+			AfterID:  uuid.UUID(*after),
+			PageSize: int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("search organizations after cursor: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, domain.OrganizationDirectoryEntry{
+				ID:   domain.OrgID(row.ID),
+				Name: domain.OrganizationName(row.Name),
+			})
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
 func (s *OrganizationStore) RoleFor(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) (domain.OrgRole, error) {
 	role, err := s.queries.GetOrganizationMembershipRole(ctx, sqlc.GetOrganizationMembershipRoleParams{
 		OrganizationID: uuid.UUID(organizationID),

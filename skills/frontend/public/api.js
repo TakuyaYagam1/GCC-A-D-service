@@ -7,13 +7,12 @@ let refreshFlight = null;
 
 export class ApiError extends Error {
   constructor(status, payload, requestId) {
-    const code = payload?.code || `HTTP ${status}`;
     const message = payload?.message || payload?.error || "The request could not be completed.";
     const fields = payload?.fields
       ? Object.entries(payload.fields).map(([field, errors]) => `${field}: ${errors.join(", ")}`).join("; ")
       : "";
-    const id = payload?.request_id || requestId || "unavailable";
-    super(`${code}: ${message}${fields ? ` (${fields})` : ""} · request ${id}`);
+    const id = payload?.request_id || requestId || "";
+    super(`${message}${fields ? ` (${fields})` : ""}`);
     this.name = "ApiError";
     this.status = status;
     this.requestId = id;

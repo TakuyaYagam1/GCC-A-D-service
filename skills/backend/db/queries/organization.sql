@@ -29,6 +29,21 @@ WHERE m.user_id = $1 AND o.id > $2
 ORDER BY o.id ASC
 LIMIT $3;
 
+-- name: SearchOrganizations :many
+SELECT id, name
+FROM organizations
+WHERE name ILIKE sqlc.arg(query)::text || '%'
+ORDER BY id ASC
+LIMIT sqlc.arg(page_size);
+
+-- name: SearchOrganizationsAfter :many
+SELECT id, name
+FROM organizations
+WHERE name ILIKE sqlc.arg(query)::text || '%'
+  AND id > sqlc.arg(after_id)
+ORDER BY id ASC
+LIMIT sqlc.arg(page_size);
+
 -- name: GetOrganizationMembershipRole :one
 SELECT role
 FROM organization_memberships

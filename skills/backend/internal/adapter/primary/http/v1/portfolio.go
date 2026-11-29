@@ -28,6 +28,25 @@ func (h *Handler) CreatePortfolio(ctx context.Context, request *api.CreatePortfo
 	return &response, nil
 }
 
+func (h *Handler) ListPortfolios(ctx context.Context, params api.ListPortfoliosParams) (*api.PortfolioList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	portfolios, nextCursor, err := h.features.Portfolio.ListPortfolios(ctx, userID, params.Limit.Or(50), params.Cursor.Value)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.Portfolio, len(portfolios))
+	for index, portfolio := range portfolios {
+		items[index] = portfolioToAPI(portfolio)
+	}
+	return &api.PortfolioList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
 func (h *Handler) GetPortfolio(ctx context.Context, params api.GetPortfolioParams) (*api.Portfolio, error) {
 	if _, err := currentUserID(ctx); err != nil {
 		return nil, err

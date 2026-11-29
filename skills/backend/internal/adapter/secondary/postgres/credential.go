@@ -96,6 +96,44 @@ func (s *CredentialStore) Schema(ctx context.Context, schemaID domain.Qualificat
 	return qualificationSchemaFromRow(row.ID, row.OrganizationID, row.Name, row.Claims, row.CreatedAt.Time)
 }
 
+func (s *CredentialStore) ListSchemas(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	after *domain.QualificationSchemaID,
+	limit int,
+) ([]domain.QualificationSchema, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	var rows []sqlc.QualificationSchema
+	var err error
+	if after == nil {
+		rows, err = s.queries.ListQualificationSchemas(ctx, sqlc.ListQualificationSchemasParams{
+			OrganizationID: uuid.UUID(organizationID),
+			Limit:          int32(limit + 1),
+		})
+	} else {
+		rows, err = s.queries.ListQualificationSchemasAfter(ctx, sqlc.ListQualificationSchemasAfterParams{
+			OrganizationID: uuid.UUID(organizationID),
+			ID:             uuid.UUID(*after),
+			Limit:          int32(limit + 1),
+		})
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("list qualification schemas: %w", err)
+	}
+	count := min(len(rows), limit)
+	items := make([]domain.QualificationSchema, 0, count)
+	for _, row := range rows[:count] {
+		item, err := qualificationSchemaFromRow(row.ID, row.OrganizationID, row.Name, row.Claims, row.CreatedAt.Time)
+		if err != nil {
+			return nil, false, err
+		}
+		items = append(items, item)
+	}
+	return items, len(rows) > limit, nil
+}
+
 func (s *CredentialStore) Create(ctx context.Context, draft domain.CredentialDraft) (domain.Credential, error) {
 	if uuid.UUID(draft.SchemaID) == uuid.Nil || uuid.UUID(draft.IssuerOrganizationID) == uuid.Nil ||
 		uuid.UUID(draft.HolderID) == uuid.Nil || draft.IssuedAt.IsZero() ||
@@ -170,6 +208,100 @@ func (s *CredentialStore) Credential(ctx context.Context, credentialID domain.Cr
 		row.ID, row.SchemaID, row.IssuerOrganizationID, row.HolderUserID,
 		row.MerkleRoot, row.IssuerPublicKey, row.Signature, row.IssuedAt.Time, claims,
 	)
+}
+
+func (s *CredentialStore) ListIssued(
+	ctx context.Context,
+	organizationID domain.OrgID,
+	after *domain.CredentialID,
+	limit int,
+) ([]domain.CredentialSummary, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.CredentialSummary, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.ListIssuedCredentials(ctx, sqlc.ListIssuedCredentialsParams{
+			IssuerOrganizationID: uuid.UUID(organizationID),
+			Limit:                int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list issued credentials: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, credentialSummaryFromFields(
+				row.ID, row.SchemaID, row.SchemaName, row.IssuerOrganizationID,
+				row.IssuerOrganizationName, row.HolderUserID, row.HolderUsername, row.IssuedAt.Time,
+			))
+		}
+	} else {
+		rows, err := s.queries.ListIssuedCredentialsAfter(ctx, sqlc.ListIssuedCredentialsAfterParams{
+			IssuerOrganizationID: uuid.UUID(organizationID),
+			ID:                   uuid.UUID(*after),
+			Limit:                int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list issued credentials after cursor: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, credentialSummaryFromFields(
+				row.ID, row.SchemaID, row.SchemaName, row.IssuerOrganizationID,
+				row.IssuerOrganizationName, row.HolderUserID, row.HolderUsername, row.IssuedAt.Time,
+			))
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
+func (s *CredentialStore) ListHeld(
+	ctx context.Context,
+	userID domain.UserID,
+	after *domain.CredentialID,
+	limit int,
+) ([]domain.CredentialSummary, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	items := make([]domain.CredentialSummary, 0, limit+1)
+	if after == nil {
+		rows, err := s.queries.ListHeldCredentials(ctx, sqlc.ListHeldCredentialsParams{
+			HolderUserID: uuid.UUID(userID),
+			Limit:        int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list held credentials: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, credentialSummaryFromFields(
+				row.ID, row.SchemaID, row.SchemaName, row.IssuerOrganizationID,
+				row.IssuerOrganizationName, row.HolderUserID, row.HolderUsername, row.IssuedAt.Time,
+			))
+		}
+	} else {
+		rows, err := s.queries.ListHeldCredentialsAfter(ctx, sqlc.ListHeldCredentialsAfterParams{
+			HolderUserID: uuid.UUID(userID),
+			ID:           uuid.UUID(*after),
+			Limit:        int32(limit + 1),
+		})
+		if err != nil {
+			return nil, false, fmt.Errorf("list held credentials after cursor: %w", err)
+		}
+		for _, row := range rows {
+			items = append(items, credentialSummaryFromFields(
+				row.ID, row.SchemaID, row.SchemaName, row.IssuerOrganizationID,
+				row.IssuerOrganizationName, row.HolderUserID, row.HolderUsername, row.IssuedAt.Time,
+			))
+		}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
 }
 
 func (s *CredentialStore) PublicProof(ctx context.Context, credentialID domain.CredentialID, claimName domain.ClaimName) (domain.CredentialProof, error) {
@@ -455,6 +587,27 @@ func (s *CredentialStore) holderProofNotFound(
 		}
 	}
 	return domain.CredentialProof{}, domain.ErrClaimNotFound
+}
+
+func credentialSummaryFromFields(
+	id, schemaID uuid.UUID,
+	schemaName string,
+	issuerID uuid.UUID,
+	issuerName string,
+	holderID uuid.UUID,
+	holderUsername string,
+	issuedAt time.Time,
+) domain.CredentialSummary {
+	return domain.CredentialSummary{
+		ID:                     domain.CredentialID(id),
+		SchemaID:               domain.QualificationSchemaID(schemaID),
+		SchemaName:             schemaName,
+		IssuerOrganizationID:   domain.OrgID(issuerID),
+		IssuerOrganizationName: domain.OrganizationName(issuerName),
+		HolderID:               domain.UserID(holderID),
+		HolderUsername:         domain.Username(holderUsername),
+		IssuedAt:               issuedAt,
+	}
 }
 
 func qualificationSchemaFromRow(

@@ -250,6 +250,33 @@ func (UnimplementedHandler) ListFederationEdges(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListFederationPeers implements listFederationPeers operation.
+//
+// List named federation peers.
+//
+// GET /api/v1/organizations/{organization_id}/federation-peers
+func (UnimplementedHandler) ListFederationPeers(ctx context.Context, params ListFederationPeersParams) (r *FederationPeerList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListHeldCredentials implements listHeldCredentials operation.
+//
+// List credentials held by the current user.
+//
+// GET /api/v1/credentials
+func (UnimplementedHandler) ListHeldCredentials(ctx context.Context, params ListHeldCredentialsParams) (r *CredentialSummaryList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListIssuedCredentials implements listIssuedCredentials operation.
+//
+// List credentials issued by an organization.
+//
+// GET /api/v1/organizations/{organization_id}/credentials
+func (UnimplementedHandler) ListIssuedCredentials(ctx context.Context, params ListIssuedCredentialsParams) (r *CredentialSummaryList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMembers implements listMembers operation.
 //
 // List organization members.
@@ -265,6 +292,42 @@ func (UnimplementedHandler) ListMembers(ctx context.Context, params ListMembersP
 //
 // GET /api/v1/organizations
 func (UnimplementedHandler) ListOrganizations(ctx context.Context, params ListOrganizationsParams) (r *OrganizationList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPeerRequests implements listPeerRequests operation.
+//
+// List federation requests involving an organization.
+//
+// GET /api/v1/organizations/{organization_id}/peer-requests
+func (UnimplementedHandler) ListPeerRequests(ctx context.Context, params ListPeerRequestsParams) (r *PeerRequestSummaryList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPortfolios implements listPortfolios operation.
+//
+// List portfolios owned by the current user.
+//
+// GET /api/v1/portfolios
+func (UnimplementedHandler) ListPortfolios(ctx context.Context, params ListPortfoliosParams) (r *PortfolioList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListQualificationSchemas implements listQualificationSchemas operation.
+//
+// List qualification schemas for an organization.
+//
+// GET /api/v1/organizations/{organization_id}/qualification-schemas
+func (UnimplementedHandler) ListQualificationSchemas(ctx context.Context, params ListQualificationSchemasParams) (r *QualificationSchemaList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListVaultRecords implements listVaultRecords operation.
+//
+// List recovery records for an organization.
+//
+// GET /api/v1/organizations/{organization_id}/vault-records
+func (UnimplementedHandler) ListVaultRecords(ctx context.Context, params ListVaultRecordsParams) (r *VaultRecordSummaryList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -347,6 +410,24 @@ func (UnimplementedHandler) RefreshSession(ctx context.Context) (r *SessionRespo
 //
 // POST /api/v1/auth/register
 func (UnimplementedHandler) RegisterUser(ctx context.Context, req *RegisterUserRequest) (r *User, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResolveUser implements resolveUser operation.
+//
+// Resolve an exact username.
+//
+// GET /api/v1/users/resolve
+func (UnimplementedHandler) ResolveUser(ctx context.Context, params ResolveUserParams) (r *User, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SearchOrganizationDirectory implements searchOrganizationDirectory operation.
+//
+// Search organizations by name.
+//
+// GET /api/v1/organizations/directory
+func (UnimplementedHandler) SearchOrganizationDirectory(ctx context.Context, params SearchOrganizationDirectoryParams) (r *OrganizationDirectoryList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

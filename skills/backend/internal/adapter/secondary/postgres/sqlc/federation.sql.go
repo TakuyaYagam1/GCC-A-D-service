@@ -292,6 +292,112 @@ func (q *Queries) ListFederationEdgesAfter(ctx context.Context, arg ListFederati
 	return items, nil
 }
 
+const listFederationPeers = `-- name: ListFederationPeers :many
+SELECT e.owner_organization_id,
+       e.delegate_organization_id,
+       o.name AS delegate_organization_name,
+       e.kind,
+       e.created_at
+FROM federation_edges AS e
+JOIN organizations AS o ON o.id = e.delegate_organization_id
+WHERE e.owner_organization_id = $1
+ORDER BY e.delegate_organization_id ASC
+LIMIT $2
+`
+
+type ListFederationPeersParams struct {
+	OwnerOrganizationID uuid.UUID `json:"owner_organization_id"`
+	Limit               int32     `json:"limit"`
+}
+
+type ListFederationPeersRow struct {
+	OwnerOrganizationID      uuid.UUID          `json:"owner_organization_id"`
+	DelegateOrganizationID   uuid.UUID          `json:"delegate_organization_id"`
+	DelegateOrganizationName string             `json:"delegate_organization_name"`
+	Kind                     string             `json:"kind"`
+	CreatedAt                pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListFederationPeers(ctx context.Context, arg ListFederationPeersParams) ([]ListFederationPeersRow, error) {
+	rows, err := q.db.Query(ctx, listFederationPeers, arg.OwnerOrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFederationPeersRow
+	for rows.Next() {
+		var i ListFederationPeersRow
+		if err := rows.Scan(
+			&i.OwnerOrganizationID,
+			&i.DelegateOrganizationID,
+			&i.DelegateOrganizationName,
+			&i.Kind,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFederationPeersAfter = `-- name: ListFederationPeersAfter :many
+SELECT e.owner_organization_id,
+       e.delegate_organization_id,
+       o.name AS delegate_organization_name,
+       e.kind,
+       e.created_at
+FROM federation_edges AS e
+JOIN organizations AS o ON o.id = e.delegate_organization_id
+WHERE e.owner_organization_id = $1
+  AND e.delegate_organization_id > $2
+ORDER BY e.delegate_organization_id ASC
+LIMIT $3
+`
+
+type ListFederationPeersAfterParams struct {
+	OwnerOrganizationID    uuid.UUID `json:"owner_organization_id"`
+	DelegateOrganizationID uuid.UUID `json:"delegate_organization_id"`
+	Limit                  int32     `json:"limit"`
+}
+
+type ListFederationPeersAfterRow struct {
+	OwnerOrganizationID      uuid.UUID          `json:"owner_organization_id"`
+	DelegateOrganizationID   uuid.UUID          `json:"delegate_organization_id"`
+	DelegateOrganizationName string             `json:"delegate_organization_name"`
+	Kind                     string             `json:"kind"`
+	CreatedAt                pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListFederationPeersAfter(ctx context.Context, arg ListFederationPeersAfterParams) ([]ListFederationPeersAfterRow, error) {
+	rows, err := q.db.Query(ctx, listFederationPeersAfter, arg.OwnerOrganizationID, arg.DelegateOrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFederationPeersAfterRow
+	for rows.Next() {
+		var i ListFederationPeersAfterRow
+		if err := rows.Scan(
+			&i.OwnerOrganizationID,
+			&i.DelegateOrganizationID,
+			&i.DelegateOrganizationName,
+			&i.Kind,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeerRequestApprovals = `-- name: ListPeerRequestApprovals :many
 SELECT participant_organization_id, signature
 FROM federation_peer_approvals
@@ -314,6 +420,132 @@ func (q *Queries) ListPeerRequestApprovals(ctx context.Context, requestID uuid.U
 	for rows.Next() {
 		var i ListPeerRequestApprovalsRow
 		if err := rows.Scan(&i.ParticipantOrganizationID, &i.Signature); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeerRequestsForOrganization = `-- name: ListPeerRequestsForOrganization :many
+SELECT r.id,
+       r.owner_organization_id,
+       owner.name AS owner_organization_name,
+       r.delegate_organization_id,
+       delegate.name AS delegate_organization_name,
+       r.status,
+       r.created_at,
+       r.expires_at
+FROM federation_peer_requests AS r
+JOIN organizations AS owner ON owner.id = r.owner_organization_id
+JOIN organizations AS delegate ON delegate.id = r.delegate_organization_id
+WHERE r.owner_organization_id = $1 OR r.delegate_organization_id = $1
+ORDER BY r.id ASC
+LIMIT $2
+`
+
+type ListPeerRequestsForOrganizationParams struct {
+	OwnerOrganizationID uuid.UUID `json:"owner_organization_id"`
+	Limit               int32     `json:"limit"`
+}
+
+type ListPeerRequestsForOrganizationRow struct {
+	ID                       uuid.UUID          `json:"id"`
+	OwnerOrganizationID      uuid.UUID          `json:"owner_organization_id"`
+	OwnerOrganizationName    string             `json:"owner_organization_name"`
+	DelegateOrganizationID   uuid.UUID          `json:"delegate_organization_id"`
+	DelegateOrganizationName string             `json:"delegate_organization_name"`
+	Status                   string             `json:"status"`
+	CreatedAt                pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt                pgtype.Timestamptz `json:"expires_at"`
+}
+
+func (q *Queries) ListPeerRequestsForOrganization(ctx context.Context, arg ListPeerRequestsForOrganizationParams) ([]ListPeerRequestsForOrganizationRow, error) {
+	rows, err := q.db.Query(ctx, listPeerRequestsForOrganization, arg.OwnerOrganizationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeerRequestsForOrganizationRow
+	for rows.Next() {
+		var i ListPeerRequestsForOrganizationRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerOrganizationID,
+			&i.OwnerOrganizationName,
+			&i.DelegateOrganizationID,
+			&i.DelegateOrganizationName,
+			&i.Status,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeerRequestsForOrganizationAfter = `-- name: ListPeerRequestsForOrganizationAfter :many
+SELECT r.id,
+       r.owner_organization_id,
+       owner.name AS owner_organization_name,
+       r.delegate_organization_id,
+       delegate.name AS delegate_organization_name,
+       r.status,
+       r.created_at,
+       r.expires_at
+FROM federation_peer_requests AS r
+JOIN organizations AS owner ON owner.id = r.owner_organization_id
+JOIN organizations AS delegate ON delegate.id = r.delegate_organization_id
+WHERE (r.owner_organization_id = $1 OR r.delegate_organization_id = $1)
+  AND r.id > $2
+ORDER BY r.id ASC
+LIMIT $3
+`
+
+type ListPeerRequestsForOrganizationAfterParams struct {
+	OwnerOrganizationID uuid.UUID `json:"owner_organization_id"`
+	ID                  uuid.UUID `json:"id"`
+	Limit               int32     `json:"limit"`
+}
+
+type ListPeerRequestsForOrganizationAfterRow struct {
+	ID                       uuid.UUID          `json:"id"`
+	OwnerOrganizationID      uuid.UUID          `json:"owner_organization_id"`
+	OwnerOrganizationName    string             `json:"owner_organization_name"`
+	DelegateOrganizationID   uuid.UUID          `json:"delegate_organization_id"`
+	DelegateOrganizationName string             `json:"delegate_organization_name"`
+	Status                   string             `json:"status"`
+	CreatedAt                pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt                pgtype.Timestamptz `json:"expires_at"`
+}
+
+func (q *Queries) ListPeerRequestsForOrganizationAfter(ctx context.Context, arg ListPeerRequestsForOrganizationAfterParams) ([]ListPeerRequestsForOrganizationAfterRow, error) {
+	rows, err := q.db.Query(ctx, listPeerRequestsForOrganizationAfter, arg.OwnerOrganizationID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeerRequestsForOrganizationAfterRow
+	for rows.Next() {
+		var i ListPeerRequestsForOrganizationAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerOrganizationID,
+			&i.OwnerOrganizationName,
+			&i.DelegateOrganizationID,
+			&i.DelegateOrganizationName,
+			&i.Status,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

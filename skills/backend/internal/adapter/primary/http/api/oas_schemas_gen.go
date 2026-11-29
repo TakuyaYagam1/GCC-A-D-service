@@ -532,6 +532,124 @@ func (s *CredentialProof) SetIssuerPublicKey(val string) {
 	s.IssuerPublicKey = val
 }
 
+// Ref: #/components/schemas/CredentialSummary
+type CredentialSummary struct {
+	ID                     uuid.UUID `json:"id"`
+	SchemaID               uuid.UUID `json:"schema_id"`
+	SchemaName             string    `json:"schema_name"`
+	IssuerOrganizationID   uuid.UUID `json:"issuer_organization_id"`
+	IssuerOrganizationName string    `json:"issuer_organization_name"`
+	HolderID               uuid.UUID `json:"holder_id"`
+	HolderUsername         string    `json:"holder_username"`
+	IssuedAt               time.Time `json:"issued_at"`
+}
+
+// GetID returns the value of ID.
+func (s *CredentialSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetSchemaID returns the value of SchemaID.
+func (s *CredentialSummary) GetSchemaID() uuid.UUID {
+	return s.SchemaID
+}
+
+// GetSchemaName returns the value of SchemaName.
+func (s *CredentialSummary) GetSchemaName() string {
+	return s.SchemaName
+}
+
+// GetIssuerOrganizationID returns the value of IssuerOrganizationID.
+func (s *CredentialSummary) GetIssuerOrganizationID() uuid.UUID {
+	return s.IssuerOrganizationID
+}
+
+// GetIssuerOrganizationName returns the value of IssuerOrganizationName.
+func (s *CredentialSummary) GetIssuerOrganizationName() string {
+	return s.IssuerOrganizationName
+}
+
+// GetHolderID returns the value of HolderID.
+func (s *CredentialSummary) GetHolderID() uuid.UUID {
+	return s.HolderID
+}
+
+// GetHolderUsername returns the value of HolderUsername.
+func (s *CredentialSummary) GetHolderUsername() string {
+	return s.HolderUsername
+}
+
+// GetIssuedAt returns the value of IssuedAt.
+func (s *CredentialSummary) GetIssuedAt() time.Time {
+	return s.IssuedAt
+}
+
+// SetID sets the value of ID.
+func (s *CredentialSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetSchemaID sets the value of SchemaID.
+func (s *CredentialSummary) SetSchemaID(val uuid.UUID) {
+	s.SchemaID = val
+}
+
+// SetSchemaName sets the value of SchemaName.
+func (s *CredentialSummary) SetSchemaName(val string) {
+	s.SchemaName = val
+}
+
+// SetIssuerOrganizationID sets the value of IssuerOrganizationID.
+func (s *CredentialSummary) SetIssuerOrganizationID(val uuid.UUID) {
+	s.IssuerOrganizationID = val
+}
+
+// SetIssuerOrganizationName sets the value of IssuerOrganizationName.
+func (s *CredentialSummary) SetIssuerOrganizationName(val string) {
+	s.IssuerOrganizationName = val
+}
+
+// SetHolderID sets the value of HolderID.
+func (s *CredentialSummary) SetHolderID(val uuid.UUID) {
+	s.HolderID = val
+}
+
+// SetHolderUsername sets the value of HolderUsername.
+func (s *CredentialSummary) SetHolderUsername(val string) {
+	s.HolderUsername = val
+}
+
+// SetIssuedAt sets the value of IssuedAt.
+func (s *CredentialSummary) SetIssuedAt(val time.Time) {
+	s.IssuedAt = val
+}
+
+// Ref: #/components/schemas/CredentialSummaryList
+type CredentialSummaryList struct {
+	Items      []CredentialSummary `json:"items"`
+	NextCursor OptString           `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *CredentialSummaryList) GetItems() []CredentialSummary {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CredentialSummaryList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *CredentialSummaryList) SetItems(val []CredentialSummary) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CredentialSummaryList) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
 // Ref: #/components/schemas/DisclosureBundle
 type DisclosureBundle struct {
 	Proofs []DisclosureProof `json:"proofs"`
@@ -1033,6 +1151,91 @@ func (s *FederationKeyAlgorithm) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/FederationPeer
+type FederationPeer struct {
+	OrganizationID       uuid.UUID `json:"organization_id"`
+	PeerOrganizationID   uuid.UUID `json:"peer_organization_id"`
+	PeerOrganizationName string    `json:"peer_organization_name"`
+	RecoveryEnabled      bool      `json:"recovery_enabled"`
+	CreatedAt            time.Time `json:"created_at"`
+}
+
+// GetOrganizationID returns the value of OrganizationID.
+func (s *FederationPeer) GetOrganizationID() uuid.UUID {
+	return s.OrganizationID
+}
+
+// GetPeerOrganizationID returns the value of PeerOrganizationID.
+func (s *FederationPeer) GetPeerOrganizationID() uuid.UUID {
+	return s.PeerOrganizationID
+}
+
+// GetPeerOrganizationName returns the value of PeerOrganizationName.
+func (s *FederationPeer) GetPeerOrganizationName() string {
+	return s.PeerOrganizationName
+}
+
+// GetRecoveryEnabled returns the value of RecoveryEnabled.
+func (s *FederationPeer) GetRecoveryEnabled() bool {
+	return s.RecoveryEnabled
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FederationPeer) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetOrganizationID sets the value of OrganizationID.
+func (s *FederationPeer) SetOrganizationID(val uuid.UUID) {
+	s.OrganizationID = val
+}
+
+// SetPeerOrganizationID sets the value of PeerOrganizationID.
+func (s *FederationPeer) SetPeerOrganizationID(val uuid.UUID) {
+	s.PeerOrganizationID = val
+}
+
+// SetPeerOrganizationName sets the value of PeerOrganizationName.
+func (s *FederationPeer) SetPeerOrganizationName(val string) {
+	s.PeerOrganizationName = val
+}
+
+// SetRecoveryEnabled sets the value of RecoveryEnabled.
+func (s *FederationPeer) SetRecoveryEnabled(val bool) {
+	s.RecoveryEnabled = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FederationPeer) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/FederationPeerList
+type FederationPeerList struct {
+	Items      []FederationPeer `json:"items"`
+	NextCursor OptString        `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *FederationPeerList) GetItems() []FederationPeer {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *FederationPeerList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *FederationPeerList) SetItems(val []FederationPeer) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *FederationPeerList) SetNextCursor(val OptString) {
+	s.NextCursor = val
 }
 
 // Ref: #/components/schemas/HealthResponse
@@ -1644,6 +1847,58 @@ func (s *Organization) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+// Ref: #/components/schemas/OrganizationDirectoryEntry
+type OrganizationDirectoryEntry struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *OrganizationDirectoryEntry) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *OrganizationDirectoryEntry) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *OrganizationDirectoryEntry) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *OrganizationDirectoryEntry) SetName(val string) {
+	s.Name = val
+}
+
+// Ref: #/components/schemas/OrganizationDirectoryList
+type OrganizationDirectoryList struct {
+	Items      []OrganizationDirectoryEntry `json:"items"`
+	NextCursor OptString                    `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *OrganizationDirectoryList) GetItems() []OrganizationDirectoryEntry {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *OrganizationDirectoryList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *OrganizationDirectoryList) SetItems(val []OrganizationDirectoryEntry) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *OrganizationDirectoryList) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
 // Ref: #/components/schemas/OrganizationList
 type OrganizationList struct {
 	Items      []Organization `json:"items"`
@@ -1921,6 +2176,172 @@ func (s *PeerRequestStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PeerRequestSummary
+type PeerRequestSummary struct {
+	ID                   uuid.UUID                `json:"id"`
+	OrganizationID       uuid.UUID                `json:"organization_id"`
+	OrganizationName     string                   `json:"organization_name"`
+	PeerOrganizationID   uuid.UUID                `json:"peer_organization_id"`
+	PeerOrganizationName string                   `json:"peer_organization_name"`
+	Status               PeerRequestSummaryStatus `json:"status"`
+	CreatedAt            time.Time                `json:"created_at"`
+	ExpiresAt            time.Time                `json:"expires_at"`
+}
+
+// GetID returns the value of ID.
+func (s *PeerRequestSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrganizationID returns the value of OrganizationID.
+func (s *PeerRequestSummary) GetOrganizationID() uuid.UUID {
+	return s.OrganizationID
+}
+
+// GetOrganizationName returns the value of OrganizationName.
+func (s *PeerRequestSummary) GetOrganizationName() string {
+	return s.OrganizationName
+}
+
+// GetPeerOrganizationID returns the value of PeerOrganizationID.
+func (s *PeerRequestSummary) GetPeerOrganizationID() uuid.UUID {
+	return s.PeerOrganizationID
+}
+
+// GetPeerOrganizationName returns the value of PeerOrganizationName.
+func (s *PeerRequestSummary) GetPeerOrganizationName() string {
+	return s.PeerOrganizationName
+}
+
+// GetStatus returns the value of Status.
+func (s *PeerRequestSummary) GetStatus() PeerRequestSummaryStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PeerRequestSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *PeerRequestSummary) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetID sets the value of ID.
+func (s *PeerRequestSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrganizationID sets the value of OrganizationID.
+func (s *PeerRequestSummary) SetOrganizationID(val uuid.UUID) {
+	s.OrganizationID = val
+}
+
+// SetOrganizationName sets the value of OrganizationName.
+func (s *PeerRequestSummary) SetOrganizationName(val string) {
+	s.OrganizationName = val
+}
+
+// SetPeerOrganizationID sets the value of PeerOrganizationID.
+func (s *PeerRequestSummary) SetPeerOrganizationID(val uuid.UUID) {
+	s.PeerOrganizationID = val
+}
+
+// SetPeerOrganizationName sets the value of PeerOrganizationName.
+func (s *PeerRequestSummary) SetPeerOrganizationName(val string) {
+	s.PeerOrganizationName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PeerRequestSummary) SetStatus(val PeerRequestSummaryStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PeerRequestSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *PeerRequestSummary) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// Ref: #/components/schemas/PeerRequestSummaryList
+type PeerRequestSummaryList struct {
+	Items      []PeerRequestSummary `json:"items"`
+	NextCursor OptString            `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PeerRequestSummaryList) GetItems() []PeerRequestSummary {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PeerRequestSummaryList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PeerRequestSummaryList) SetItems(val []PeerRequestSummary) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PeerRequestSummaryList) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+type PeerRequestSummaryStatus string
+
+const (
+	PeerRequestSummaryStatusPending  PeerRequestSummaryStatus = "pending"
+	PeerRequestSummaryStatusApproved PeerRequestSummaryStatus = "approved"
+	PeerRequestSummaryStatusRejected PeerRequestSummaryStatus = "rejected"
+)
+
+// AllValues returns all PeerRequestSummaryStatus values.
+func (PeerRequestSummaryStatus) AllValues() []PeerRequestSummaryStatus {
+	return []PeerRequestSummaryStatus{
+		PeerRequestSummaryStatusPending,
+		PeerRequestSummaryStatusApproved,
+		PeerRequestSummaryStatusRejected,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PeerRequestSummaryStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case PeerRequestSummaryStatusPending:
+		return []byte(s), nil
+	case PeerRequestSummaryStatusApproved:
+		return []byte(s), nil
+	case PeerRequestSummaryStatusRejected:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PeerRequestSummaryStatus) UnmarshalText(data []byte) error {
+	switch PeerRequestSummaryStatus(data) {
+	case PeerRequestSummaryStatusPending:
+		*s = PeerRequestSummaryStatusPending
+		return nil
+	case PeerRequestSummaryStatusApproved:
+		*s = PeerRequestSummaryStatusApproved
+		return nil
+	case PeerRequestSummaryStatusRejected:
+		*s = PeerRequestSummaryStatusRejected
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/Portfolio
 type Portfolio struct {
 	ID          uuid.UUID `json:"id"`
@@ -1967,6 +2388,32 @@ func (s *Portfolio) SetName(val string) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *Portfolio) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/PortfolioList
+type PortfolioList struct {
+	Items      []Portfolio `json:"items"`
+	NextCursor OptString   `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PortfolioList) GetItems() []Portfolio {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PortfolioList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PortfolioList) SetItems(val []Portfolio) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PortfolioList) SetNextCursor(val OptString) {
+	s.NextCursor = val
 }
 
 // Ref: #/components/schemas/PortfolioPackage
@@ -2111,6 +2558,32 @@ func (s *QualificationSchema) SetClaims(val []ClaimDefinition) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *QualificationSchema) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/QualificationSchemaList
+type QualificationSchemaList struct {
+	Items      []QualificationSchema `json:"items"`
+	NextCursor OptString             `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *QualificationSchemaList) GetItems() []QualificationSchema {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *QualificationSchemaList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *QualificationSchemaList) SetItems(val []QualificationSchema) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *QualificationSchemaList) SetNextCursor(val OptString) {
+	s.NextCursor = val
 }
 
 // Ref: #/components/schemas/RecoverVaultRecordRequest
@@ -2533,4 +3006,89 @@ func (s *VaultRecord) SetSchemaID(val uuid.UUID) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *VaultRecord) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/VaultRecordSummary
+type VaultRecordSummary struct {
+	ID             uuid.UUID `json:"id"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	SchemaID       uuid.UUID `json:"schema_id"`
+	SchemaName     string    `json:"schema_name"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *VaultRecordSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrganizationID returns the value of OrganizationID.
+func (s *VaultRecordSummary) GetOrganizationID() uuid.UUID {
+	return s.OrganizationID
+}
+
+// GetSchemaID returns the value of SchemaID.
+func (s *VaultRecordSummary) GetSchemaID() uuid.UUID {
+	return s.SchemaID
+}
+
+// GetSchemaName returns the value of SchemaName.
+func (s *VaultRecordSummary) GetSchemaName() string {
+	return s.SchemaName
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *VaultRecordSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *VaultRecordSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrganizationID sets the value of OrganizationID.
+func (s *VaultRecordSummary) SetOrganizationID(val uuid.UUID) {
+	s.OrganizationID = val
+}
+
+// SetSchemaID sets the value of SchemaID.
+func (s *VaultRecordSummary) SetSchemaID(val uuid.UUID) {
+	s.SchemaID = val
+}
+
+// SetSchemaName sets the value of SchemaName.
+func (s *VaultRecordSummary) SetSchemaName(val string) {
+	s.SchemaName = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *VaultRecordSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/VaultRecordSummaryList
+type VaultRecordSummaryList struct {
+	Items      []VaultRecordSummary `json:"items"`
+	NextCursor OptString            `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *VaultRecordSummaryList) GetItems() []VaultRecordSummary {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *VaultRecordSummaryList) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *VaultRecordSummaryList) SetItems(val []VaultRecordSummary) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *VaultRecordSummaryList) SetNextCursor(val OptString) {
+	s.NextCursor = val
 }

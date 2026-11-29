@@ -1,86 +1,22 @@
 import { clearSession, getAccessToken, refreshSession, request, saveSession } from "/api.js";
 
-const schemaStorageKey = "skills.schemas";
-const capsuleStorageKey = "skills.capsules";
-
-function storedItems(key) {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-}
-
-function storeItems(key, items) {
-  sessionStorage.setItem(key, JSON.stringify(items));
-}
+const element = (id) => document.getElementById(id);
+const field = (form, name) => String(form.get(name) ?? "").trim();
+const pathValue = (value) => encodeURIComponent(value);
 
 const state = {
   organizations: [],
   selectedOrganization: sessionStorage.getItem("skills.organization") || "",
-  nextOrganizationCursor: "",
   view: sessionStorage.getItem("skills.view") || "organizations",
-  schemas: storedItems(schemaStorageKey),
-  proofs: [],
-  capsules: storedItems(capsuleStorageKey),
+  members: [],
+  schemas: [],
+  issuedCredentials: [],
+  heldCredentials: [],
+  portfolios: [],
+  peerRequests: [],
+  peers: [],
+  vaultRecords: [],
 };
-
-const element = (id) => document.getElementById(id);
-const field = (form, name) => String(form.get(name) ?? "").trim();
-
-function setNotice(message = "", error = false) {
-  const notice = element("notice");
-  notice.textContent = message;
-  notice.hidden = !message;
-  notice.classList.toggle("error", error);
-}
-
-function outputName(value) {
-  return value
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-function outputLines(value, prefix = "", lines = []) {
-  if (Array.isArray(value)) {
-    if (!value.length) lines.push(`${prefix || "Items"}: None`);
-    value.forEach((item, index) => outputLines(item, `${prefix || "Item"} ${index + 1}`, lines));
-    return lines;
-  }
-  if (value && typeof value === "object") {
-    for (const [key, item] of Object.entries(value)) {
-      outputLines(item, prefix ? `${prefix} · ${outputName(key)}` : outputName(key), lines);
-    }
-    return lines;
-  }
-  lines.push(`${prefix || "Value"}: ${value ?? "None"}`);
-  return lines;
-}
-
-function showOutput(id, value) {
-  const output = element(id);
-  output.textContent = outputLines(value).join("\n");
-  output.hidden = false;
-}
-
-function organizationId() {
-  const id = state.selectedOrganization;
-  if (!id) throw new Error("Create or select an organization first.");
-  return id;
-}
-
-function pathId(value) {
-  return encodeURIComponent(value);
-}
-
-function makeOption(value, text, selected = false) {
-  const option = document.createElement("option");
-  option.value = value;
-  option.textContent = text;
-  option.selected = selected;
-  return option;
-}
 
 const claimTemplate = [
   { name: "qualification", value_type: "string", visibility: "public" },
@@ -91,264 +27,68 @@ const claimTemplate = [
   { name: "evidence_note", value_type: "string", visibility: "private" },
 ];
 
-function addClaimRow(claim) {
-  const row = document.createElement("div");
-  row.className = "claim-row";
-  row.dataset.claimName = claim.name;
-
-  const nameLabel = document.createElement("label");
-  nameLabel.textContent = "Claim";
-  const name = document.createElement("input");
-  name.value = outputName(claim.name);
-  name.disabled = true;
-  nameLabel.append(name);
-
-  const typeLabel = document.createElement("label");
-  typeLabel.textContent = "Value type";
-  const type = document.createElement("select");
-  type.dataset.claimType = "";
-  type.append(
-    makeOption("string", "Text", claim.value_type === "string"),
-    makeOption("integer", "Number", claim.value_type === "integer"),
-    makeOption("boolean", "Yes or no", claim.value_type === "boolean"),
-  );
-  type.disabled = claim.name !== "status" && claim.name !== "subject_kind";
-  typeLabel.append(type);
-
-  const visibilityLabel = document.createElement("label");
-  visibilityLabel.textContent = "Visibility";
-  const visibility = document.createElement("select");
-  visibility.dataset.claimVisibility = "";
-  visibility.append(
-    makeOption("public", "Public", claim.visibility === "public"),
-    makeOption("private", "Private", claim.visibility === "private"),
-  );
-  visibility.disabled = true;
-  visibilityLabel.append(visibility);
-
-  row.append(nameLabel, typeLabel, visibilityLabel);
-  element("claim-rows").append(row);
+function setNotice(message = "", error = false) {
+  const notice = element("notice");
+  notice.textContent = message;
+  notice.hidden = !message;
+  notice.classList.toggle("error", error);
 }
 
-function claimDefinitions() {
-  return Array.from(element("claim-rows").querySelectorAll(".claim-row"), (row) => ({
-    name: row.dataset.claimName,
-    value_type: row.querySelector("[data-claim-type]").value,
-    visibility: row.querySelector("[data-claim-visibility]").value,
-  }));
+function showResult(id, message) {
+  const output = element(id);
+  output.textContent = message;
+  output.hidden = !message;
 }
 
-function schemaById(id) {
-  return state.schemas.find((schema) => schema.id === id);
+function option(value, label) {
+  const item = document.createElement("option");
+  item.value = value;
+  item.textContent = label;
+  return item;
 }
 
-function renderSchemaOptions(selected = "") {
-  for (const id of ["credential-schema-id", "vault-schema-id"]) {
-    const select = element(id);
-    select.replaceChildren(makeOption("", "Select qualification"));
-    for (const schema of state.schemas) {
-      select.append(makeOption(schema.id, schema.name, schema.id === selected));
-    }
-    if (selected && schemaById(selected)) select.value = selected;
+function renderOptions(id, items, label, empty, preferred = "") {
+  const select = element(id);
+  const current = preferred || select.value;
+  select.replaceChildren(option("", empty));
+  for (const item of items) select.append(option(item.id, label(item)));
+  if (items.some((item) => item.id === current)) select.value = current;
+  else if (items.length) select.value = items[0].id;
+}
+
+function selectedItem(id, items, message) {
+  const value = element(id).value;
+  const item = items.find((entry) => entry.id === value);
+  if (!item) throw new Error(message);
+  return item;
+}
+
+function activeOrganization() {
+  const organization = state.organizations.find((item) => item.id === state.selectedOrganization);
+  if (!organization) throw new Error("Create or select an organization first.");
+  return organization;
+}
+
+function applyPermissions() {
+  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role || "";
+  for (const fieldset of document.querySelectorAll("[data-owner]")) {
+    fieldset.disabled = role !== "owner";
+  }
+  for (const fieldset of document.querySelectorAll("[data-issuer]")) {
+    fieldset.disabled = role !== "owner" && role !== "issuer";
   }
 }
-
-function makeClaimValueControl(claim) {
-  if (claim.value_type === "boolean") {
-    const select = document.createElement("select");
-    select.append(makeOption("true", "Yes"), makeOption("false", "No"));
-    return select;
-  }
-  const presets = {
-    status: [["active", "Active"], ["verified", "Verified"], ["suspended", "Suspended"]],
-    subject_kind: [["person", "Person"], ["organization", "Organization"]],
-    evidence_policy: [["holder", "Holder access"]],
-  };
-  if (claim.value_type === "string" && presets[claim.name]) {
-    const select = document.createElement("select");
-    for (const [value, label] of presets[claim.name]) select.append(makeOption(value, label));
-    return select;
-  }
-  const input = document.createElement("input");
-  input.type = claim.value_type === "integer" ? "number" : "text";
-  if (claim.value_type === "integer") input.step = "1";
-  input.maxLength = claim.value_type === "integer" ? 128 : 4096;
-  return input;
-}
-
-function renderCredentialClaims(schema) {
-  const container = element("credential-claim-fields");
-  container.replaceChildren();
-  container.dataset.schemaId = schema.id;
-  for (const claim of schema.claims) {
-    if (claim.name === "qualification" || claim.name === "subject_id") continue;
-    const label = document.createElement("label");
-    label.textContent = `${outputName(claim.name)} · ${outputName(claim.visibility)}`;
-    const control = makeClaimValueControl(claim);
-    control.dataset.claimValue = claim.name;
-    control.required = true;
-    label.append(control);
-    container.append(label);
-  }
-}
-
-function claimValues() {
-  const controls = Array.from(element("credential-claim-fields").querySelectorAll("[data-claim-value]"));
-  if (!controls.length) throw new Error("Choose a qualification first.");
-  const values = {};
-  for (const control of controls) {
-    const value = control.value.trim();
-    if (!value) throw new Error(`Enter ${outputName(control.dataset.claimValue)}.`);
-    values[control.dataset.claimValue] = value;
-  }
-  return values;
-}
-
-function renderProofClaims(schema) {
-  const select = element("proof-claim-name");
-  select.replaceChildren(makeOption("", "Select claim"));
-  for (const claim of schema.claims) {
-    select.append(makeOption(claim.name, `${outputName(claim.name)} · ${outputName(claim.visibility)}`));
-  }
-  if (schema.claims.length) select.value = schema.claims[0].name;
-}
-
-async function ensureSchema(id) {
-  const existing = schemaById(id);
-  if (existing) return existing;
-  const schema = await request(`/api/v1/qualification-schemas/${pathId(id)}`, { auth: false });
-  setRecentSchema(schema);
-  return schema;
-}
-
-async function loadCredentialSchema(credentialId) {
-  const credential = await request(`/api/v1/credentials/${pathId(credentialId)}`, { auth: false });
-  const schema = await ensureSchema(credential.schema_id);
-  renderProofClaims(schema);
-  return credential;
-}
-
-function proofKey(proof) {
-  return `${proof.credential_id}:${proof.claim_name}:${proof.index}:${proof.root}`;
-}
-
-function renderProofSelection() {
-  const container = element("proof-selection");
-  container.replaceChildren();
-  if (!state.proofs.length) {
-    const empty = document.createElement("p");
-    empty.className = "help";
-    empty.textContent = "Generate a proof to add it here.";
-    container.append(empty);
-    return;
-  }
-  for (const proof of state.proofs) {
-    const label = document.createElement("label");
-    label.className = "selection-item";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = proofKey(proof);
-    input.checked = true;
-    const text = document.createElement("span");
-    text.textContent = `${outputName(proof.claim_name)} · ${proof.value}`;
-    label.append(input, text);
-    container.append(label);
-  }
-}
-
-function addProof(proof) {
-  const key = proofKey(proof);
-  state.proofs = [proof, ...state.proofs.filter((item) => proofKey(item) !== key)].slice(0, 16);
-  renderProofSelection();
-}
-
-function selectedProofs() {
-  const selected = new Set(
-    Array.from(element("proof-selection").querySelectorAll('input[type="checkbox"]:checked'), (input) => input.value),
-  );
-  return state.proofs.filter((proof) => selected.has(proofKey(proof)));
-}
-
-async function disclosureProofs(credentialId) {
-  const proofs = selectedProofs().filter((proof) => proof.credential_id === credentialId);
-  for (const claimName of ["evidence_policy", "subject_id"]) {
-    if (proofs.some((proof) => proof.claim_name === claimName)) continue;
-    const response = await request(
-      `/api/v1/credentials/${pathId(credentialId)}/proofs/holder/${claimName}`,
-    );
-    addProof(response.proof);
-    proofs.push(response.proof);
-  }
-  return proofs;
-}
-
-function capsuleKey(capsule) {
-  return capsule.signature;
-}
-
-function renderCapsules(selected = "") {
-  const select = element("recover-capsule");
-  select.replaceChildren(makeOption("", "Select recovery capsule"));
-  for (const capsule of state.capsules) {
-    const label = `${capsule.record_id.slice(0, 8)} · delegate ${capsule.delegate_organization_id.slice(0, 8)}`;
-    select.append(makeOption(capsuleKey(capsule), label, capsuleKey(capsule) === selected));
-  }
-  if (selected) select.value = selected;
-}
-
-function addCapsule(capsule) {
-  const key = capsuleKey(capsule);
-  state.capsules = [capsule, ...state.capsules.filter((item) => capsuleKey(item) !== key)].slice(0, 32);
-  storeItems(capsuleStorageKey, state.capsules);
-  renderCapsules(key);
-}
-
-const views = new Set(["organizations", "qualifications", "credentials", "portfolios", "federation", "recovery"]);
 
 function showView(name) {
-  const selected = views.has(name) ? name : "organizations";
-  state.view = selected;
-  sessionStorage.setItem("skills.view", selected);
-  for (const view of document.querySelectorAll("[data-view]")) {
-    view.hidden = view.dataset.view !== selected;
-  }
+  const names = new Set(["organizations", "qualifications", "credentials", "portfolios", "federation", "recovery"]);
+  state.view = names.has(name) ? name : "organizations";
+  sessionStorage.setItem("skills.view", state.view);
+  for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.dataset.view !== state.view;
   for (const button of document.querySelectorAll("[data-view-target]")) {
-    const active = button.dataset.viewTarget === selected;
+    const active = button.dataset.viewTarget === state.view;
     button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   }
-}
-
-function bindForm(id, action) {
-  const form = element(id);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    setNotice();
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    try {
-      await action(new FormData(form));
-    } catch (error) {
-      setNotice(error.message || "The request could not be completed.", true);
-    } finally {
-      submit.disabled = false;
-    }
-  });
-}
-
-function bindAction(id, action) {
-  element(id).addEventListener("click", async () => {
-    setNotice();
-    const button = element(id);
-    button.disabled = true;
-    try {
-      await action();
-    } catch (error) {
-      setNotice(error.message || "The request could not be completed.", true);
-    } finally {
-      button.disabled = false;
-    }
-  });
 }
 
 function showAuth(message = "") {
@@ -369,54 +109,261 @@ function showWorkspace() {
   showView(state.view);
 }
 
-function renderOrganizations(preferred = state.selectedOrganization) {
-  const select = element("org-select");
-  select.replaceChildren();
-  if (!state.organizations.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "No organizations yet";
-    select.append(option);
-    state.selectedOrganization = "";
-  } else {
-    for (const organization of state.organizations) {
-      const option = document.createElement("option");
-      option.value = organization.id;
-      option.textContent = `${organization.name} · ${organization.role}`;
-      select.append(option);
+function bindForm(id, action) {
+  const form = element(id);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setNotice();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      await action(new FormData(form), form);
+    } catch (error) {
+      setNotice(error.message || "The request could not be completed.", true);
+    } finally {
+      submit.disabled = false;
     }
-    state.selectedOrganization = state.organizations.some((item) => item.id === preferred)
-      ? preferred
-      : state.organizations[0].id;
-    select.value = state.selectedOrganization;
-  }
+  });
+}
+
+function bindButton(id, action) {
+  const button = element(id);
+  button.addEventListener("click", async () => {
+    setNotice();
+    button.disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      setNotice(error.message || "The request could not be completed.", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function renderOrganizations(preferred = state.selectedOrganization) {
+  renderOptions(
+    "org-select",
+    state.organizations,
+    (organization) => `${organization.name} · ${organization.role}`,
+    "Create an organization first",
+    preferred,
+  );
+  state.selectedOrganization = element("org-select").value;
   sessionStorage.setItem("skills.organization", state.selectedOrganization);
-  const approvalOrganization = element("approval-organization-id");
-  if (!approvalOrganization.value && state.selectedOrganization) {
-    approvalOrganization.value = state.selectedOrganization;
+  applyPermissions();
+}
+
+function renderMembers() {
+  renderOptions(
+    "member-role-user",
+    state.members.filter((member) => member.role !== "owner"),
+    (member) => `${member.username} · ${member.role}`,
+    "No editable members",
+  );
+  renderOptions(
+    "credential-holder",
+    state.members,
+    (member) => `${member.username} · ${member.role}`,
+    "No organization members",
+  );
+}
+
+function renderSchemas(preferred = "") {
+  for (const id of ["schema-select", "credential-schema", "vault-schema"]) {
+    renderOptions(id, state.schemas, (schema) => schema.name, "No qualifications yet", preferred);
   }
 }
 
-async function loadOrganizations(preferred = state.selectedOrganization, cursor = "") {
-  const query = new URLSearchParams({ limit: "100" });
-  if (cursor) query.set("cursor", cursor);
-  const response = await request(`/api/v1/organizations?${query}`);
-  state.organizations = cursor
-    ? [...state.organizations, ...response.items]
-    : response.items;
-  state.nextOrganizationCursor = response.next_cursor || "";
-  renderOrganizations(preferred);
-  element("org-more").hidden = !state.nextOrganizationCursor;
+function credentialEntries() {
+  const entries = [];
+  const seen = new Set();
+  for (const credential of state.heldCredentials) {
+    entries.push({ ...credential, source: "held" });
+    seen.add(credential.id);
+  }
+  for (const credential of state.issuedCredentials) {
+    if (!seen.has(credential.id)) entries.push({ ...credential, source: "issued" });
+  }
+  return entries;
 }
 
-function setRecentSchema(schema) {
-  if (!schema?.id) return;
-  state.schemas = [schema, ...state.schemas.filter((item) => item.id !== schema.id)].slice(0, 32);
-  storeItems(schemaStorageKey, state.schemas);
-  element("schema-id-read").value = schema.id;
-  renderSchemaOptions(schema.id);
-  renderCredentialClaims(schema);
-  renderProofClaims(schema);
+function renderCredentials(preferred = "") {
+  const credentials = credentialEntries();
+  const label = (credential) => credential.source === "held"
+    ? `${credential.schema_name} · from ${credential.issuer_organization_name}`
+    : `${credential.schema_name} · ${credential.holder_username}`;
+  renderOptions("credential-select", credentials, label, "No credentials available", preferred);
+  renderOptions("proof-credential", credentials, label, "No credentials available", preferred);
+}
+
+function renderPortfolios(preferred = "") {
+  renderOptions("portfolio-select", state.portfolios, (portfolio) => portfolio.name, "No portfolios yet", preferred);
+}
+
+function renderFederation() {
+  const pending = state.peerRequests.filter((peerRequest) => peerRequest.status === "pending");
+  renderOptions(
+    "peer-request-select",
+    pending,
+    (peerRequest) => `${peerRequest.organization_name} → ${peerRequest.peer_organization_name}`,
+    "No pending requests",
+  );
+  renderOptions(
+    "federation-peer-select",
+    state.peers,
+    (peer) => `${peer.peer_organization_name}${peer.recovery_enabled ? " · recovery" : ""}`,
+    "No federation peers",
+  );
+  renderOptions(
+    "capsule-peer-select",
+    state.peers.filter((peer) => peer.recovery_enabled),
+    (peer) => peer.peer_organization_name,
+    "Enable recovery for a peer first",
+  );
+}
+
+function renderVaultRecords(preferred = "") {
+  renderOptions(
+    "vault-record-select",
+    state.vaultRecords,
+    (record) => `${record.schema_name} · ${new Date(record.created_at).toLocaleString()}`,
+    "No recovery records",
+    preferred,
+  );
+}
+
+async function loadOrganizations(preferred = state.selectedOrganization) {
+  const response = await request("/api/v1/organizations?limit=100");
+  state.organizations = response.items;
+  renderOrganizations(preferred);
+  await loadOrganizationData();
+}
+
+async function loadMembers() {
+  if (!state.selectedOrganization) {
+    state.members = [];
+    renderMembers();
+    return;
+  }
+  const response = await request(`/api/v1/organizations/${pathValue(state.selectedOrganization)}/members?limit=100`);
+  state.members = response.items.map((member) => ({ ...member, id: member.user_id }));
+  renderMembers();
+}
+
+async function loadSchemas(preferred = "") {
+  if (!state.selectedOrganization) {
+    state.schemas = [];
+    renderSchemas();
+    return;
+  }
+  const response = await request(
+    `/api/v1/organizations/${pathValue(state.selectedOrganization)}/qualification-schemas?limit=100`,
+  );
+  state.schemas = response.items;
+  renderSchemas(preferred);
+}
+
+async function loadCredentials(preferred = "") {
+  const held = await request("/api/v1/credentials?limit=100");
+  state.heldCredentials = held.items;
+  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
+  if (state.selectedOrganization && (role === "owner" || role === "issuer")) {
+    const issued = await request(
+      `/api/v1/organizations/${pathValue(state.selectedOrganization)}/credentials?limit=100`,
+    );
+    state.issuedCredentials = issued.items;
+  } else {
+    state.issuedCredentials = [];
+  }
+  renderCredentials(preferred);
+}
+
+async function loadPortfolios(preferred = "") {
+  const response = await request("/api/v1/portfolios?limit=100");
+  state.portfolios = response.items;
+  renderPortfolios(preferred);
+}
+
+async function loadFederation() {
+  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
+  if (!state.selectedOrganization || role !== "owner") {
+    state.peerRequests = [];
+    state.peers = [];
+    renderFederation();
+    return;
+  }
+  const base = `/api/v1/organizations/${pathValue(state.selectedOrganization)}`;
+  const [requests, peers] = await Promise.all([
+    request(`${base}/peer-requests?limit=100`),
+    request(`${base}/federation-peers?limit=100`),
+  ]);
+  state.peerRequests = requests.items;
+  state.peers = peers.items.map((peer) => ({ ...peer, id: peer.peer_organization_id }));
+  renderFederation();
+}
+
+async function loadVaultRecords(preferred = "") {
+  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
+  if (!state.selectedOrganization || role !== "owner") {
+    state.vaultRecords = [];
+    renderVaultRecords();
+    return;
+  }
+  const response = await request(
+    `/api/v1/organizations/${pathValue(state.selectedOrganization)}/vault-records?limit=100`,
+  );
+  state.vaultRecords = response.items;
+  renderVaultRecords(preferred);
+}
+
+async function loadOrganizationData() {
+  applyPermissions();
+  if (!state.selectedOrganization) {
+    state.members = [];
+    state.schemas = [];
+    state.issuedCredentials = [];
+    state.peerRequests = [];
+    state.peers = [];
+    state.vaultRecords = [];
+    renderMembers();
+    renderSchemas();
+    renderCredentials();
+    renderFederation();
+    renderVaultRecords();
+    await Promise.all([loadCredentials(), loadPortfolios()]);
+    return;
+  }
+  await Promise.all([
+    loadMembers(),
+    loadSchemas(),
+    loadCredentials(),
+    loadPortfolios(),
+    loadFederation(),
+    loadVaultRecords(),
+  ]);
+}
+
+function encodeRecoveryToken(capsule) {
+  const bytes = new TextEncoder().encode(JSON.stringify(capsule));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+function decodeRecoveryToken(token) {
+  if (!/^[A-Za-z0-9_-]+$/.test(token)) throw new Error("Enter a valid recovery token.");
+  const padded = token.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(token.length / 4) * 4, "=");
+  let capsule;
+  try {
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    capsule = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error("Enter a valid recovery token.");
+  }
+  if (!capsule?.record_id || !capsule?.signature) throw new Error("Enter a valid recovery token.");
+  return capsule;
 }
 
 async function enterWorkspace() {
@@ -425,38 +372,11 @@ async function enterWorkspace() {
   await loadOrganizations();
 }
 
-const authForm = element("auth-form");
-let authMode = "login";
-
-for (const claim of claimTemplate) addClaimRow(claim);
-renderSchemaOptions();
-renderProofSelection();
-renderCapsules();
-
-element("credential-schema-id").addEventListener("change", (event) => {
-  const schema = schemaById(event.target.value);
-  if (schema) renderCredentialClaims(schema);
-});
-
-element("proof-credential-id").addEventListener("change", async (event) => {
-  const credentialId = event.target.value.trim();
-  if (!credentialId) return;
-  try {
-    setNotice();
-    await loadCredentialSchema(credentialId);
-  } catch (error) {
-    setNotice(error.message || "The credential could not be loaded.", true);
-  }
-});
-
-element("recover-capsule").addEventListener("change", (event) => {
-  const capsule = state.capsules.find((item) => capsuleKey(item) === event.target.value);
-  if (capsule) element("recover-record-id").value = capsule.record_id;
-});
-
 for (const button of document.querySelectorAll("[data-view-target]")) {
   button.addEventListener("click", () => showView(button.dataset.viewTarget));
 }
+
+let authMode = "login";
 
 element("auth-toggle").addEventListener("click", () => {
   authMode = authMode === "login" ? "register" : "login";
@@ -472,14 +392,15 @@ element("auth-toggle").addEventListener("click", () => {
   element("auth-status").classList.remove("error");
 });
 
-authForm.addEventListener("submit", async (event) => {
+element("auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const submit = element("auth-submit");
+  submit.disabled = true;
   element("auth-status").textContent = "";
-  element("auth-submit").disabled = true;
-  const data = new FormData(authForm);
-  const username = field(data, "username");
-  const password = String(data.get("password") ?? "");
   try {
+    const username = field(form, "username");
+    const password = String(form.get("password") ?? "");
     if (authMode === "register") {
       await request("/api/v1/auth/register", {
         method: "POST",
@@ -499,306 +420,354 @@ authForm.addEventListener("submit", async (event) => {
       await enterWorkspace();
     }
   } catch (error) {
-    element("auth-status").classList.remove("error");
     element("auth-status").textContent = error.message || "The request could not be completed.";
     element("auth-status").classList.add("error");
   } finally {
-    element("auth-submit").disabled = false;
+    submit.disabled = false;
   }
 });
 
-
-bindAction("logout", async () => {
-  let message = "Signed out.";
+bindButton("logout", async () => {
   try {
     await request("/api/v1/auth/logout", { method: "POST", auth: false, retry: false });
-  } catch (error) {
-    message = `Signed out locally; logout request failed: ${error.message}`;
+  } catch {
   }
   clearSession();
-  showAuth(message);
+  showAuth("Signed out.");
 });
 
-bindAction("org-reload", async () => {
+bindButton("org-reload", async () => {
   await loadOrganizations();
   setNotice("Organizations refreshed.");
 });
 
-bindAction("org-more", async () => {
-  await loadOrganizations(state.selectedOrganization, state.nextOrganizationCursor);
-});
-
-element("org-select").addEventListener("change", (event) => {
+element("org-select").addEventListener("change", async (event) => {
   state.selectedOrganization = event.target.value;
   sessionStorage.setItem("skills.organization", state.selectedOrganization);
-  if (state.selectedOrganization) {
-    element("approval-organization-id").value = state.selectedOrganization;
+  setNotice();
+  try {
+    await loadOrganizationData();
+  } catch (error) {
+    setNotice(error.message || "The organization could not be loaded.", true);
   }
 });
 
-bindForm("org-create-form", async (form) => {
+bindForm("org-create-form", async (form, htmlForm) => {
   const organization = await request("/api/v1/organizations", {
     method: "POST",
     body: { name: field(form, "name") },
   });
-  showOutput("org-output", organization);
+  htmlForm.reset();
   await loadOrganizations(organization.id);
-});
-
-bindForm("org-read-form", async (form) => {
-  const organization = await request(`/api/v1/organizations/${pathId(field(form, "organization_id"))}`);
-  showOutput("org-read-output", organization);
+  showResult("org-result", `Created ${organization.name}.`);
 });
 
 bindForm("invite-create-form", async (form) => {
-  const invitation = await request(`/api/v1/organizations/${pathId(organizationId())}/invitations`, {
-    method: "POST",
-    body: { role: field(form, "role") },
-  });
-  showOutput("invite-output", invitation);
+  const invitation = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/invitations`,
+    { method: "POST", body: { role: field(form, "role") } },
+  );
+  element("invitation-token-output").value = invitation.token;
+  setNotice("Invitation created. Share the token with its recipient.");
 });
 
-bindForm("invite-accept-form", async (form) => {
+bindForm("invite-accept-form", async (form, htmlForm) => {
   const membership = await request("/api/v1/invitations/accept", {
     method: "POST",
     body: { token: field(form, "token") },
   });
-  showOutput("invite-accept-output", membership);
+  htmlForm.reset();
   await loadOrganizations(membership.organization_id);
+  setNotice(`Joined ${membership.organization_name}.`);
 });
 
-bindAction("members-load", async () => {
-  const query = new URLSearchParams({ limit: "100" });
-  const members = await request(`/api/v1/organizations/${pathId(organizationId())}/members?${query}`);
-  showOutput("members-output", members);
+bindButton("members-reload", async () => {
+  await loadMembers();
+  setNotice("Members refreshed.");
 });
 
 bindForm("member-role-form", async (form) => {
-  const updated = await request(
-    `/api/v1/organizations/${pathId(organizationId())}/members/${pathId(field(form, "user_id"))}`,
+  const member = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/members/${pathValue(field(form, "user_id"))}`,
     { method: "PATCH", body: { role: field(form, "role") } },
   );
-  showOutput("member-role-output", updated);
+  await loadMembers();
+  showResult("member-result", `${member.username} is now ${member.role}.`);
 });
 
-bindForm("schema-create-form", async (form) => {
-  const schema = await request(`/api/v1/organizations/${pathId(organizationId())}/qualification-schemas`, {
-    method: "POST",
-    body: { name: field(form, "name"), claims: claimDefinitions() },
-  });
-  setRecentSchema(schema);
-  showOutput("schema-output", schema);
+bindButton("schemas-reload", async () => {
+  await loadSchemas();
+  setNotice("Qualifications refreshed.");
 });
 
-bindForm("schema-read-form", async (form) => {
-  const schema = await request(`/api/v1/qualification-schemas/${pathId(field(form, "schema_id"))}`, { auth: false });
-  setRecentSchema(schema);
-  showOutput("schema-read-output", schema);
-});
-
-bindForm("credential-create-form", async (form) => {
-  const schemaId = field(form, "schema_id");
-  const schema = await ensureSchema(schemaId);
-  if (element("credential-claim-fields").dataset.schemaId !== schemaId) {
-    renderCredentialClaims(schema);
-    throw new Error("Complete the qualification fields.");
-  }
-  const credential = await request(`/api/v1/organizations/${pathId(organizationId())}/credentials`, {
-    method: "POST",
-    body: {
-      schema_id: schemaId,
-      holder_id: field(form, "holder_id"),
-      claims: claimValues(),
+bindForm("schema-create-form", async (form, htmlForm) => {
+  const schema = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/qualification-schemas`,
+    {
+      method: "POST",
+      body: { name: field(form, "name"), claims: claimTemplate },
     },
-  });
-  element("credential-id-read").value = credential.id;
-  element("proof-credential-id").value = credential.id;
-  element("grant-credential-id").value = credential.id;
-  element("evidence-credential-id").value = credential.id;
-  renderProofClaims(schema);
-  showOutput("credential-output", credential);
+  );
+  htmlForm.reset();
+  await loadSchemas(schema.id);
+  showResult("schema-result", `Created ${schema.name}.`);
 });
 
-bindForm("credential-read-form", async (form) => {
-  const credentialId = field(form, "credential_id");
-  const credential = await request(`/api/v1/credentials/${pathId(credentialId)}`, { auth: false });
-  element("proof-credential-id").value = credential.id;
-  element("grant-credential-id").value = credential.id;
-  await ensureSchema(credential.schema_id);
-  renderProofClaims(schemaById(credential.schema_id));
-  showOutput("credential-read-output", credential);
+bindButton("credentials-reload", async () => {
+  await loadCredentials();
+  setNotice("Credentials refreshed.");
+});
+
+bindForm("credential-create-form", async (form, htmlForm) => {
+  const schema = selectedItem("credential-schema", state.schemas, "Select a qualification.");
+  const holder = selectedItem("credential-holder", state.members, "Select a holder.");
+  const credential = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/credentials`,
+    {
+      method: "POST",
+      body: {
+        schema_id: schema.id,
+        holder_id: holder.user_id,
+        claims: {
+          status: field(form, "status"),
+          subject_kind: field(form, "subject_kind"),
+          evidence_policy: field(form, "evidence_policy"),
+          evidence_note: field(form, "evidence_note"),
+        },
+      },
+    },
+  );
+  htmlForm.reset();
+  await loadCredentials(credential.id);
+  showResult("credential-result", `Issued ${schema.name} to ${holder.username}.`);
+});
+
+bindButton("credential-public", async () => {
+  const summary = selectedItem("credential-select", credentialEntries(), "Select a credential.");
+  const credential = await request(`/api/v1/credentials/${pathValue(summary.id)}`, { auth: false });
+  const claims = credential.public_claims;
+  showResult(
+    "credential-access-result",
+    `${claims.qualification || summary.schema_name}\nStatus: ${claims.status || "not supplied"}\nSubject: ${claims.subject_kind || "not supplied"}`,
+  );
+});
+
+bindButton("credential-evidence", async () => {
+  const summary = selectedItem("credential-select", credentialEntries(), "Select a credential.");
+  if (summary.source !== "held") throw new Error("Select a credential held by your account.");
+  const proofs = [];
+  for (const claim of ["evidence_policy", "subject_id"]) {
+    const response = await request(
+      `/api/v1/credentials/${pathValue(summary.id)}/proofs/holder/${claim}`,
+    );
+    proofs.push(response.proof);
+  }
+  const grant = await request(`/api/v1/credentials/${pathValue(summary.id)}/evidence-grants`, {
+    method: "POST",
+    body: { proofs },
+  });
+  const evidence = await request(`/api/v1/credentials/${pathValue(summary.id)}/evidence`, {
+    headers: { "X-Evidence-Grant": grant.token },
+  });
+  showResult("credential-access-result", evidence.evidence_note);
 });
 
 bindForm("proof-form", async (form) => {
-  const type = field(form, "proof_type");
-  const credentialId = pathId(field(form, "credential_id"));
-  const claimName = pathId(field(form, "claim_name"));
+  const credentialID = field(form, "credential_id");
+  const proofType = field(form, "proof_type");
+  const claimName = field(form, "claim_name");
   const response = await request(
-    `/api/v1/credentials/${credentialId}/proofs/${type}/${claimName}`,
-    { auth: type === "holder" },
+    `/api/v1/credentials/${pathValue(credentialID)}/proofs/${proofType}/${pathValue(claimName)}`,
+    { auth: proofType === "holder" },
   );
-  addProof(response.proof);
-  showOutput("proof-output", response);
+  showResult("proof-result", `${response.proof.claim_name}: ${response.proof.value}`);
 });
 
-bindForm("grant-form", async (form) => {
-  const credentialId = field(form, "credential_id");
-  const grant = await request(`/api/v1/credentials/${pathId(credentialId)}/evidence-grants`, {
-    method: "POST",
-    body: { proofs: await disclosureProofs(credentialId) },
-  });
-  element("evidence-credential-id").value = credentialId;
-  element("evidence-grant-token").value = grant.token;
-  showOutput("grant-output", grant);
+bindButton("portfolios-reload", async () => {
+  await loadPortfolios();
+  setNotice("Portfolios refreshed.");
 });
 
-bindForm("evidence-form", async (form) => {
-  const credentialId = field(form, "credential_id");
-  const evidence = await request(`/api/v1/credentials/${pathId(credentialId)}/evidence`, {
-    headers: { "X-Evidence-Grant": field(form, "grant_token") },
-  });
-  showOutput("evidence-output", evidence);
-});
-
-bindForm("portfolio-create-form", async (form) => {
+bindForm("portfolio-create-form", async (form, htmlForm) => {
   const portfolio = await request("/api/v1/portfolios", {
     method: "POST",
-    body: { name: field(form, "name"), holder_message: field(form, "holder_message") },
+    body: {
+      name: field(form, "name"),
+      holder_message: field(form, "holder_message"),
+    },
   });
-  for (const id of ["portfolio-id-private", "portfolio-id-upload", "portfolio-id-preview"]) {
-    element(id).value = portfolio.id;
-  }
-  showOutput("portfolio-output", portfolio);
-});
-bindForm("portfolio-read-form", async (form) => {
-  const portfolio = await request(`/api/v1/portfolios/${pathId(field(form, "portfolio_id"))}`);
-  showOutput("portfolio-read-output", portfolio);
+  htmlForm.reset();
+  await loadPortfolios(portfolio.id);
+  showResult("portfolio-result", `Created ${portfolio.name}.`);
 });
 
-bindForm("portfolio-private-form", async (form) => {
-  const result = await request(`/api/v1/portfolios/${pathId(field(form, "portfolio_id"))}/private/recommendation`);
-  showOutput("portfolio-private-output", result);
+bindButton("portfolio-private", async () => {
+  const portfolio = selectedItem("portfolio-select", state.portfolios, "Select a portfolio.");
+  const result = await request(`/api/v1/portfolios/${pathValue(portfolio.id)}/private/recommendation`);
+  showResult("portfolio-access-result", result.holder_message);
 });
 
-bindForm("package-upload-form", async (form) => {
+bindForm("package-upload-form", async (form, htmlForm) => {
+  const portfolio = selectedItem("portfolio-select", state.portfolios, "Select a portfolio.");
   const archive = form.get("archive");
   if (!(archive instanceof File) || !archive.name) throw new Error("Choose a TAR archive.");
   if (archive.size > 1048576) throw new Error("The archive must be 1 MiB or smaller.");
   const body = new FormData();
   body.append("archive", archive, archive.name);
-  const result = await request(`/api/v1/portfolios/${pathId(field(form, "portfolio_id"))}/packages`, {
+  await request(`/api/v1/portfolios/${pathValue(portfolio.id)}/packages`, {
     method: "POST",
     body,
   });
-  showOutput("package-output", result);
+  htmlForm.reset();
+  setNotice(`Uploaded a package to ${portfolio.name}.`);
 });
 
-bindForm("preview-form", async (form) => {
-  const result = await request(`/api/v1/portfolios/${pathId(field(form, "portfolio_id"))}/preview`, { method: "POST" });
-  showOutput("preview-output", result);
+bindButton("portfolio-preview", async () => {
+  const portfolio = selectedItem("portfolio-select", state.portfolios, "Select a portfolio.");
+  const result = await request(`/api/v1/portfolios/${pathValue(portfolio.id)}/preview`, { method: "POST" });
+  const values = Object.entries(result.sample || {}).map(([key, value]) => `${key}: ${String(value)}`).join("\n");
+  showResult("portfolio-access-result", values || "The sample is empty.");
 });
 
-bindForm("key-read-form", async () => {
-  const key = await request(`/api/v1/organizations/${pathId(organizationId())}/federation-key`, { auth: false });
-  showOutput("key-output", key);
+bindButton("key-create", async () => {
+  const key = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-keys/managed`,
+    { method: "POST" },
+  );
+  showResult("peer-result", `Created federation key ${key.key_id}.`);
 });
 
-bindForm("key-create-form", async () => {
-  const key = await request(`/api/v1/organizations/${pathId(organizationId())}/federation-keys/managed`, { method: "POST" });
-  showOutput("key-output", key);
+bindButton("key-read", async () => {
+  const key = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-key`,
+    { auth: false },
+  );
+  showResult("peer-result", `${key.key_id}\n${key.public_key}`);
 });
 
-bindForm("key-import-form", async (form) => {
-  const key = await request(`/api/v1/organizations/${pathId(organizationId())}/federation-keys/import`, {
-    method: "POST",
-    body: {
-      key_id: field(form, "key_id"),
-      public_key: field(form, "public_key"),
-      proof_of_possession: field(form, "proof_of_possession"),
-    },
-  });
-  showOutput("key-import-output", key);
+bindForm("peer-search-form", async (form) => {
+  const query = new URLSearchParams({ query: field(form, "query"), limit: "50" });
+  const response = await request(`/api/v1/organizations/directory?${query}`);
+  const organizations = response.items.filter((organization) => organization.id !== state.selectedOrganization);
+  renderOptions("peer-directory", organizations, (organization) => organization.name, "No matching organizations");
+  renderOptions("edge-import-peer", organizations, (organization) => organization.name, "No matching organizations");
 });
 
 bindForm("peer-create-form", async (form) => {
-  const peerRequest = await request(`/api/v1/organizations/${pathId(organizationId())}/peer-requests`, {
-    method: "POST",
-    body: { peer_organization_id: field(form, "peer_organization_id") },
-  });
-  element("peer-request-id").value = peerRequest.id;
-  showOutput("peer-create-output", peerRequest);
+  const peerRequest = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/peer-requests`,
+    {
+      method: "POST",
+      body: { peer_organization_id: field(form, "peer_organization_id") },
+    },
+  );
+  await loadFederation();
+  showResult("peer-result", `Federation request created. It expires ${new Date(peerRequest.expires_at).toLocaleString()}.`);
 });
 
-bindForm("peer-approve-form", async (form) => {
-  const body = { organization_id: field(form, "organization_id") };
-  const signature = field(form, "signature");
-  if (signature) body.signature = signature;
-  const result = await request(`/api/v1/peer-requests/${pathId(field(form, "request_id"))}/approvals`, {
+bindButton("federation-reload", async () => {
+  await loadFederation();
+  setNotice("Federation refreshed.");
+});
+
+bindButton("peer-approve", async () => {
+  const peerRequest = selectedItem("peer-request-select", state.peerRequests, "Select a pending request.");
+  await request(`/api/v1/peer-requests/${pathValue(peerRequest.id)}/approvals`, {
     method: "POST",
-    body,
+    body: { organization_id: activeOrganization().id },
   });
-  showOutput("peer-approve-output", result);
+  await loadFederation();
+  setNotice("Federation request approved.");
+});
+
+bindButton("peer-promote", async () => {
+  const peer = selectedItem("federation-peer-select", state.peers, "Select a federation peer.");
+  await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-edges/${pathValue(peer.id)}/recovery`,
+    { method: "POST" },
+  );
+  await loadFederation();
+  setNotice(`Recovery enabled for ${peer.peer_organization_name}.`);
+});
+
+bindForm("key-import-form", async (form) => {
+  const key = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-keys/import`,
+    {
+      method: "POST",
+      body: {
+        key_id: field(form, "key_id"),
+        public_key: field(form, "public_key"),
+        proof_of_possession: field(form, "proof_of_possession"),
+      },
+    },
+  );
+  showResult("peer-result", `Imported federation key ${key.key_id}.`);
 });
 
 bindForm("edge-import-form", async (form) => {
-  const edge = await request(`/api/v1/organizations/${pathId(organizationId())}/federation-edges/import`, {
-    method: "POST",
-    body: {
-      peer_organization_id: field(form, "peer_organization_id"),
-      signature: field(form, "signature"),
+  await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-edges/import`,
+    {
+      method: "POST",
+      body: {
+        peer_organization_id: field(form, "peer_organization_id"),
+        signature: field(form, "signature"),
+      },
     },
-  });
-  showOutput("edge-import-output", edge);
-});
-
-bindAction("edges-load", async () => {
-  const query = new URLSearchParams({ limit: "100" });
-  const edges = await request(`/api/v1/organizations/${pathId(organizationId())}/federation-edges?${query}`);
-  showOutput("edges-output", edges);
-});
-
-bindForm("recovery-promote-form", async (form) => {
-  const result = await request(
-    `/api/v1/organizations/${pathId(organizationId())}/federation-edges/${pathId(field(form, "delegate_organization_id"))}/recovery`,
-    { method: "POST" },
   );
-  showOutput("recovery-promote-output", result || { status: "promoted" });
+  await loadFederation();
+  setNotice("Peer relation imported.");
 });
 
-bindForm("vault-create-form", async (form) => {
-  const record = await request(`/api/v1/organizations/${pathId(organizationId())}/vault-records`, {
+bindButton("vault-reload", async () => {
+  await loadVaultRecords();
+  setNotice("Recovery records refreshed.");
+});
+
+bindForm("vault-create-form", async (form, htmlForm) => {
+  const schema = selectedItem("vault-schema", state.schemas, "Select a qualification.");
+  const record = await request(
+    `/api/v1/organizations/${pathValue(activeOrganization().id)}/vault-records`,
+    {
+      method: "POST",
+      body: {
+        schema_id: schema.id,
+        audit_phrase: field(form, "audit_phrase"),
+      },
+    },
+  );
+  htmlForm.reset();
+  await loadVaultRecords(record.id);
+  showResult("vault-result", `Created a recovery record for ${schema.name}.`);
+});
+
+bindButton("vault-read", async () => {
+  const record = selectedItem("vault-record-select", state.vaultRecords, "Select a recovery record.");
+  await request(`/api/v1/vault-records/${pathValue(record.id)}`);
+  showResult("vault-result", `${record.schema_name}\nCreated ${new Date(record.created_at).toLocaleString()}`);
+});
+
+bindButton("capsule-create", async () => {
+  const record = selectedItem("vault-record-select", state.vaultRecords, "Select a recovery record.");
+  const peer = selectedItem("capsule-peer-select", state.peers, "Select a recovery delegate.");
+  const capsule = await request(`/api/v1/vault-records/${pathValue(record.id)}/capsules`, {
     method: "POST",
-    body: { schema_id: field(form, "schema_id"), audit_phrase: field(form, "audit_phrase") },
+    body: { delegate_organization_id: peer.id },
   });
-  for (const id of ["vault-record-id-read", "capsule-record-id", "recover-record-id"]) {
-    element(id).value = record.id;
-  }
-  showOutput("vault-output", record);
-});
-
-bindForm("vault-read-form", async (form) => {
-  const record = await request(`/api/v1/vault-records/${pathId(field(form, "record_id"))}`);
-  showOutput("vault-read-output", record);
-});
-
-bindForm("capsule-form", async (form) => {
-  const capsule = await request(`/api/v1/vault-records/${pathId(field(form, "record_id"))}/capsules`, {
-    method: "POST",
-    body: { delegate_organization_id: field(form, "delegate_organization_id") },
-  });
-  addCapsule(capsule);
-  element("recover-record-id").value = capsule.record_id;
-  showOutput("capsule-output", capsule);
+  const token = encodeRecoveryToken(capsule);
+  element("capsule-token-output").value = token;
+  element("recover-form").elements.token.value = token;
+  setNotice("Recovery token created. Transfer it to the delegate.");
 });
 
 bindForm("recover-form", async (form) => {
-  const capsule = state.capsules.find((item) => capsuleKey(item) === field(form, "capsule"));
-  if (!capsule) throw new Error("Select a recovery capsule.");
-  const recovered = await request(`/api/v1/vault-records/${pathId(field(form, "record_id"))}/recover`, {
+  const capsule = decodeRecoveryToken(field(form, "token"));
+  const recovered = await request(`/api/v1/vault-records/${pathValue(capsule.record_id)}/recover`, {
     method: "POST",
     body: { capsule },
   });
-  showOutput("recover-output", recovered);
+  showResult("recover-result", recovered.audit_phrase);
 });
 
 (async function bootstrap() {

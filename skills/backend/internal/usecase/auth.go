@@ -207,6 +207,18 @@ func (a *Auth) User(ctx context.Context, id domain.UserID) (domain.User, error) 
 	return user, nil
 }
 
+func (a *Auth) ResolveUser(ctx context.Context, value string) (domain.User, error) {
+	username, err := domain.NormalizeUsername(value)
+	if err != nil {
+		return domain.User{}, err
+	}
+	user, err := a.users.ByUsername(ctx, username)
+	if err != nil {
+		return domain.User{}, fmt.Errorf("resolve user: %w", err)
+	}
+	return user, nil
+}
+
 func (a *Auth) createSession(ctx context.Context, user domain.User) (domain.Session, error) {
 	key, err := a.accessKeys.Current(ctx)
 	if err != nil {

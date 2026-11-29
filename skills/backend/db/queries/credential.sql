@@ -18,6 +18,20 @@ SELECT id, organization_id, name, claims, created_at
 FROM qualification_schemas
 WHERE id = $1;
 
+
+-- name: ListQualificationSchemas :many
+SELECT id, organization_id, name, claims, created_at
+FROM qualification_schemas
+WHERE organization_id = $1
+ORDER BY id ASC
+LIMIT $2;
+
+-- name: ListQualificationSchemasAfter :many
+SELECT id, organization_id, name, claims, created_at
+FROM qualification_schemas
+WHERE organization_id = $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3;
 -- name: CreateCredential :one
 INSERT INTO credentials (
     schema_id, issuer_organization_id, holder_user_id, merkle_root, issuer_public_key, signature, issued_at
@@ -39,6 +53,74 @@ SELECT claim_index, name, value_type, visibility, value
 FROM credential_claims
 WHERE credential_id = $1
 ORDER BY claim_index ASC;
+
+-- name: ListIssuedCredentials :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.issuer_organization_id = $1
+ORDER BY c.id ASC
+LIMIT $2;
+
+-- name: ListIssuedCredentialsAfter :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.issuer_organization_id = $1 AND c.id > $2
+ORDER BY c.id ASC
+LIMIT $3;
+
+-- name: ListHeldCredentials :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.holder_user_id = $1
+ORDER BY c.id ASC
+LIMIT $2;
+
+-- name: ListHeldCredentialsAfter :many
+SELECT c.id,
+       c.schema_id,
+       qs.name AS schema_name,
+       c.issuer_organization_id,
+       o.name AS issuer_organization_name,
+       c.holder_user_id,
+       u.username AS holder_username,
+       c.issued_at
+FROM credentials AS c
+JOIN qualification_schemas AS qs ON qs.id = c.schema_id
+JOIN organizations AS o ON o.id = c.issuer_organization_id
+JOIN users AS u ON u.id = c.holder_user_id
+WHERE c.holder_user_id = $1 AND c.id > $2
+ORDER BY c.id ASC
+LIMIT $3;
 
 -- name: GetCredentialIssuerPublicKey :one
 SELECT issuer_public_key

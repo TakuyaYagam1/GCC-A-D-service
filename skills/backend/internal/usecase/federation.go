@@ -318,6 +318,74 @@ func (u *Federation) ListFederationEdges(
 	return items, nextCursor, nil
 }
 
+func (u *Federation) ListPeerRequests(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.PeerRequestSummary, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
+		return nil, "", err
+	}
+	var after *domain.PeerRequestID
+	if cursor != "" {
+		id, err := domain.ParsePeerRequestCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.repository.ListPeerRequests(ctx, organizationID, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("list peer requests: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("federation repository returned an empty request continuation page")
+	}
+	return items, domain.EncodePeerRequestCursor(items[len(items)-1].Request.ID), nil
+}
+
+func (u *Federation) ListPeers(
+	ctx context.Context,
+	actorID domain.UserID,
+	organizationID domain.OrgID,
+	limit int,
+	cursor string,
+) ([]domain.FederationPeer, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
+		return nil, "", err
+	}
+	var after *domain.OrgID
+	if cursor != "" {
+		id, err := domain.ParseOrgCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.repository.ListPeers(ctx, organizationID, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("list federation peers: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("federation repository returned an empty peer continuation page")
+	}
+	return items, domain.EncodeOrgCursor(items[len(items)-1].PeerID), nil
+}
+
 func (u *Federation) PromotePeerToRecovery(
 	ctx context.Context,
 	actorID domain.UserID,

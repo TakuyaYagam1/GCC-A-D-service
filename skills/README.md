@@ -12,12 +12,11 @@ Business endpoints use `/api/v1`. Healthcheck is available at `/healthz`. Fronte
 
 ## Source of truth
 
-The following files define the fixed service contract and do not need to be changed (source of truth):
+The following files define the fixed service contract and do not need to be changed:
 
 - `backend/api/openapi.yml`
 - `backend/codegen/`
 - `backend/db/migrations/`
-- `backend/db/queries/`
 - `backend/internal/bootstrap/wire.go`
 - `backend/go.mod`
 - `backend/go.sum`
@@ -26,21 +25,25 @@ The following files define the fixed service contract and do not need to be chan
 - `docker-compose.yml`
 - `frontend/`
 
-Generated output must not be edited manually:
+## Generated code
 
+The following paths are generated and must not be edited manually:
+
+- `backend/internal/bootstrap/wire_gen.go`
 - `backend/internal/adapter/primary/http/api/`
 - `backend/internal/adapter/secondary/postgres/sqlc/`
-- `backend/internal/bootstrap/wire_gen.go`
 
-## Start
+When a fix requires generated code to change, update the corresponding OpenAPI, SQL query, or Wire source and run `make generate`.
 
-Start all components:
+## UP
+
+Up all components:
 
 ```sh
 make up
 ```
 
-Start one component and its dependencies:
+Up one component and its dependencies:
 
 ```sh
 make up backend

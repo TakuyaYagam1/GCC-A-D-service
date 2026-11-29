@@ -54,6 +54,27 @@ func (h *Handler) ListOrganizations(ctx context.Context, params api.ListOrganiza
 	}, nil
 }
 
+func (h *Handler) SearchOrganizationDirectory(ctx context.Context, params api.SearchOrganizationDirectoryParams) (*api.OrganizationDirectoryList, error) {
+	if _, err := currentUserID(ctx); err != nil {
+		return nil, err
+	}
+	organizations, nextCursor, err := h.organizations.SearchDirectory(ctx, params.Query, params.Limit.Or(50), params.Cursor.Value)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.OrganizationDirectoryEntry, len(organizations))
+	for index, organization := range organizations {
+		items[index] = api.OrganizationDirectoryEntry{
+			ID:   uuid.UUID(organization.ID),
+			Name: string(organization.Name),
+		}
+	}
+	return &api.OrganizationDirectoryList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
 func (h *Handler) CreateInvitation(ctx context.Context, request *api.CreateInvitationRequest, params api.CreateInvitationParams) (*api.Invitation, error) {
 	userID, err := currentUserID(ctx)
 	if err != nil {

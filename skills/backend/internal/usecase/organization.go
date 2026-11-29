@@ -93,6 +93,40 @@ func (u *Organization) ListOrganizations(
 	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
 }
 
+func (u *Organization) SearchDirectory(
+	ctx context.Context,
+	query string,
+	limit int,
+	cursor string,
+) ([]domain.OrganizationDirectoryEntry, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	name, err := domain.NormalizeOrganizationName(query)
+	if err != nil {
+		return nil, "", err
+	}
+	var after *domain.OrgID
+	if cursor != "" {
+		id, err := domain.ParseOrgCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.organizations.Search(ctx, name, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("search organization directory: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", errors.New("organization repository returned an empty directory continuation page")
+	}
+	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
+}
+
 func (u *Organization) CreateInvitation(
 	ctx context.Context,
 	actorID domain.UserID,

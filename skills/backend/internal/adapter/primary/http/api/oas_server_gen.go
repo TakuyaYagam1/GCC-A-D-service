@@ -167,6 +167,24 @@ type Handler interface {
 	//
 	// GET /api/v1/organizations/{organization_id}/federation-edges
 	ListFederationEdges(ctx context.Context, params ListFederationEdgesParams) (*FederationEdgeList, error)
+	// ListFederationPeers implements listFederationPeers operation.
+	//
+	// List named federation peers.
+	//
+	// GET /api/v1/organizations/{organization_id}/federation-peers
+	ListFederationPeers(ctx context.Context, params ListFederationPeersParams) (*FederationPeerList, error)
+	// ListHeldCredentials implements listHeldCredentials operation.
+	//
+	// List credentials held by the current user.
+	//
+	// GET /api/v1/credentials
+	ListHeldCredentials(ctx context.Context, params ListHeldCredentialsParams) (*CredentialSummaryList, error)
+	// ListIssuedCredentials implements listIssuedCredentials operation.
+	//
+	// List credentials issued by an organization.
+	//
+	// GET /api/v1/organizations/{organization_id}/credentials
+	ListIssuedCredentials(ctx context.Context, params ListIssuedCredentialsParams) (*CredentialSummaryList, error)
 	// ListMembers implements listMembers operation.
 	//
 	// List organization members.
@@ -179,6 +197,30 @@ type Handler interface {
 	//
 	// GET /api/v1/organizations
 	ListOrganizations(ctx context.Context, params ListOrganizationsParams) (*OrganizationList, error)
+	// ListPeerRequests implements listPeerRequests operation.
+	//
+	// List federation requests involving an organization.
+	//
+	// GET /api/v1/organizations/{organization_id}/peer-requests
+	ListPeerRequests(ctx context.Context, params ListPeerRequestsParams) (*PeerRequestSummaryList, error)
+	// ListPortfolios implements listPortfolios operation.
+	//
+	// List portfolios owned by the current user.
+	//
+	// GET /api/v1/portfolios
+	ListPortfolios(ctx context.Context, params ListPortfoliosParams) (*PortfolioList, error)
+	// ListQualificationSchemas implements listQualificationSchemas operation.
+	//
+	// List qualification schemas for an organization.
+	//
+	// GET /api/v1/organizations/{organization_id}/qualification-schemas
+	ListQualificationSchemas(ctx context.Context, params ListQualificationSchemasParams) (*QualificationSchemaList, error)
+	// ListVaultRecords implements listVaultRecords operation.
+	//
+	// List recovery records for an organization.
+	//
+	// GET /api/v1/organizations/{organization_id}/vault-records
+	ListVaultRecords(ctx context.Context, params ListVaultRecordsParams) (*VaultRecordSummaryList, error)
 	// LoginUser implements loginUser operation.
 	//
 	// Returns a short-lived access JWT in JSON and sets only an opaque refresh token cookie.
@@ -234,6 +276,18 @@ type Handler interface {
 	//
 	// POST /api/v1/auth/register
 	RegisterUser(ctx context.Context, req *RegisterUserRequest) (*User, error)
+	// ResolveUser implements resolveUser operation.
+	//
+	// Resolve an exact username.
+	//
+	// GET /api/v1/users/resolve
+	ResolveUser(ctx context.Context, params ResolveUserParams) (*User, error)
+	// SearchOrganizationDirectory implements searchOrganizationDirectory operation.
+	//
+	// Search organizations by name.
+	//
+	// GET /api/v1/organizations/directory
+	SearchOrganizationDirectory(ctx context.Context, params SearchOrganizationDirectoryParams) (*OrganizationDirectoryList, error)
 	// UpdateMemberRole implements updateMemberRole operation.
 	//
 	// Requires organization owner membership; owner role cannot be granted through this operation.

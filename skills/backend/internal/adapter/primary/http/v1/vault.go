@@ -36,6 +36,37 @@ func (h *Handler) GetVaultRecord(ctx context.Context, params api.GetVaultRecordP
 	return &response, nil
 }
 
+func (h *Handler) ListVaultRecords(ctx context.Context, params api.ListVaultRecordsParams) (*api.VaultRecordSummaryList, error) {
+	userID, err := currentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	records, nextCursor, err := h.features.Vault.ListRecords(
+		ctx,
+		userID,
+		domain.OrgID(params.OrganizationID),
+		params.Limit.Or(50),
+		params.Cursor.Value,
+	)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.VaultRecordSummary, len(records))
+	for index, record := range records {
+		items[index] = api.VaultRecordSummary{
+			ID:             record.Metadata.ID.UUID(),
+			OrganizationID: uuid.UUID(record.Metadata.OrganizationID),
+			SchemaID:       uuid.UUID(record.Metadata.SchemaID),
+			SchemaName:     record.SchemaName,
+			CreatedAt:      record.Metadata.CreatedAt,
+		}
+	}
+	return &api.VaultRecordSummaryList{
+		Items:      items,
+		NextCursor: optionalCursor(nextCursor),
+	}, nil
+}
+
 func (h *Handler) CreateRecoveryCapsule(ctx context.Context, request *api.CreateRecoveryCapsuleRequest, params api.CreateRecoveryCapsuleParams) (*api.RecoveryCapsule, error) {
 	userID, err := currentUserID(ctx)
 	if err != nil {

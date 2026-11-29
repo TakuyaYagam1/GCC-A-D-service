@@ -46,6 +46,40 @@ func (s *PortfolioStore) ByID(ctx context.Context, id domain.PortfolioID) (domai
 	return portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time), nil
 }
 
+func (s *PortfolioStore) ListOwned(
+	ctx context.Context,
+	ownerID domain.UserID,
+	after *domain.PortfolioID,
+	limit int,
+) ([]domain.Portfolio, bool, error) {
+	if err := validateRepositoryPageLimit(limit); err != nil {
+		return nil, false, err
+	}
+	var rows []sqlc.Portfolio
+	var err error
+	if after == nil {
+		rows, err = s.queries.ListOwnedPortfolios(ctx, sqlc.ListOwnedPortfoliosParams{
+			OwnerUserID: uuid.UUID(ownerID),
+			Limit:       int32(limit + 1),
+		})
+	} else {
+		rows, err = s.queries.ListOwnedPortfoliosAfter(ctx, sqlc.ListOwnedPortfoliosAfterParams{
+			OwnerUserID: uuid.UUID(ownerID),
+			ID:          uuid.UUID(*after),
+			Limit:       int32(limit + 1),
+		})
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("list owned portfolios: %w", err)
+	}
+	count := min(len(rows), limit)
+	items := make([]domain.Portfolio, 0, count)
+	for _, row := range rows[:count] {
+		items = append(items, portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time))
+	}
+	return items, len(rows) > limit, nil
+}
+
 func portfolioFromRow(
 	id, ownerID uuid.UUID,
 	name string,

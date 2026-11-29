@@ -53,6 +53,36 @@ func (u *Portfolio) GetPortfolio(ctx context.Context, portfolioID domain.Portfol
 	return portfolio, nil
 }
 
+func (u *Portfolio) ListPortfolios(
+	ctx context.Context,
+	ownerID domain.UserID,
+	limit int,
+	cursor string,
+) ([]domain.Portfolio, string, error) {
+	if err := validatePageLimit(limit); err != nil {
+		return nil, "", err
+	}
+	var after *domain.PortfolioID
+	if cursor != "" {
+		id, err := domain.ParsePortfolioCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = &id
+	}
+	items, hasMore, err := u.repository.ListOwned(ctx, ownerID, after, limit)
+	if err != nil {
+		return nil, "", fmt.Errorf("list owned portfolios: %w", err)
+	}
+	if !hasMore {
+		return items, "", nil
+	}
+	if len(items) == 0 {
+		return nil, "", fmt.Errorf("portfolio repository returned an empty continuation page")
+	}
+	return items, domain.EncodePortfolioCursor(items[len(items)-1].ID), nil
+}
+
 func (u *Portfolio) ReadPortfolioPrivate(ctx context.Context, userID domain.UserID, portfolioID domain.PortfolioID) (domain.HolderMessage, error) {
 	if err := u.requireOwner(ctx, userID, portfolioID); err != nil {
 		return "", err
