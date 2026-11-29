@@ -42,6 +42,7 @@ SELECT EXISTS (
     FROM federation_edges
     WHERE owner_organization_id = $1
       AND delegate_organization_id = $2
+      -- V3: Require explicit recovery promotion instead of accepting any federation edge.
       AND kind = 'recovery'
 )
 `

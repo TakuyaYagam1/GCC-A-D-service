@@ -23,6 +23,6 @@ Portfolio packages now accept directories and regular files only. Symbolic and h
 Imported federation keys require a valid BLS proof of possession. Recovery requires an explicitly promoted edge. Capsules sign the record, owner, schema, delegate, and validity window, and recovery checks those fields against the requested record.
 
 - [BLS proof-of-possession verification](backend/internal/usecase/federation.go#L99-L104)
-- [Recovery-only edge query](backend/db/queries/federation.sql#L143-L150)
+- [Recovery-only edge query](backend/db/queries/federation.sql#L143-L151)
 - [Capsule identity signing](backend/internal/domain/vault.go#L154-L179)
 - [Capsule-to-record validation](backend/internal/usecase/vault.go#L209-L227)

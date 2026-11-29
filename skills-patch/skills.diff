@@ -113,10 +113,11 @@ diff --git a/skills/backend/internal/usecase/federation.go b/skills-patch/backen
 diff --git a/skills/backend/db/queries/federation.sql b/skills-patch/backend/db/queries/federation.sql
 --- a/skills/backend/db/queries/federation.sql
 +++ b/skills-patch/backend/db/queries/federation.sql
-@@ -146,4 +146,5 @@
+@@ -146,4 +146,6 @@
      FROM federation_edges
      WHERE owner_organization_id = $1
        AND delegate_organization_id = $2
++      -- V3: Require explicit recovery promotion instead of accepting any federation edge.
 +      AND kind = 'recovery'
  );
 diff --git a/skills/backend/internal/domain/vault.go b/skills-patch/backend/internal/domain/vault.go
