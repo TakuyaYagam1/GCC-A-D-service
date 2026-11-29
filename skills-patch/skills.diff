@@ -25,7 +25,7 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
  	hasPolicy := false
  	hasSubject := false
  	for _, proof := range proofs {
-+		// A Merkle path authenticates the leaf value, so bind its metadata to the stored target claim.
++		// V1: Bind Merkle proof metadata to the stored target claim to prevent proof relabeling.
 +		if proof.CredentialID != targetID || proof.Root != target.MerkleRoot || proof.Index < 0 || proof.Index >= len(target.Claims) ||
 +			!bytes.Equal(proof.Signature, target.Signature) {
 +			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
@@ -74,7 +74,7 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
 -				return fmt.Errorf("create archive symlink %q: %w", header.Name, err)
 -			}
 +		case tar.TypeSymlink, tar.TypeLink:
-+			// Preview resolves links after extraction, outside the workspace boundary checks.
++			// V2: Reject links because preview resolves them after extraction, outside workspace checks.
 +			return invalidPackage("archive links are not supported")
  
 -		case tar.TypeLink:
@@ -104,7 +104,7 @@ diff --git a/skills/backend/internal/usecase/federation.go b/skills-patch/backen
  	}
 -	if _, err := u.bls.Aggregate([]domain.BLSSignature{domain.BLSSignature(proof)}); err != nil {
 -		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation proof encoding: %w", domain.ErrInvalidFederationProof)
-+	// Encoding validation alone does not prove that the importer controls the submitted public key.
++	// V3: Verify proof of possession to bind the submitted public key to its private key.
 +	if err := u.bls.VerifyPoP(publicKey, proof); err != nil {
 +		return domain.OrganizationKey{}, fmt.Errorf("verify imported federation proof: %w", domain.ErrInvalidFederationProof)
  	}
@@ -133,7 +133,7 @@ diff --git a/skills/backend/internal/domain/vault.go b/skills-patch/backend/inte
  	binary.BigEndian.PutUint32(length[:], uint32(len(recoveryCapsulePurpose)))
  	encoded = append(encoded, length[:]...)
  	encoded = append(encoded, recoveryCapsulePurpose...)
-+	// Bind object identity as well as delegation so a capsule cannot be replayed for another record.
++	// V3: Sign record and owner identity so a capsule cannot be replayed for another record.
 +	recordID := uuid.UUID(capsule.RecordID)
 +	organizationID := uuid.UUID(capsule.OrganizationID)
  	schemaID := uuid.UUID(capsule.SchemaID)
@@ -150,7 +150,7 @@ diff --git a/skills/backend/internal/usecase/vault.go b/skills-patch/backend/int
  	if !validVaultMetadata(metadata) || metadata.ID != recordID {
  		return domain.RecoveredVaultRecord{}, domain.ErrInvalidVaultRecord
  	}
-+	// A valid capsule is scoped to one stored record and cannot supply replacement metadata.
++	// V3: Match signed capsule identity to the stored target before authorization checks.
 +	if capsule.RecordID != recordID || capsule.OrganizationID != metadata.OrganizationID || capsule.SchemaID != metadata.SchemaID ||
 +		!capsule.ExpiresAt.After(u.clock.Now()) {
 +		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule

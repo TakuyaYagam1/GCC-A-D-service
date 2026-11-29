@@ -287,7 +287,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 				return fmt.Errorf("create archive directory: %w", err)
 			}
 
-		case tar.TypeReg, tar.TypeRegA:
+		case tar.TypeReg, 0:
 			if header.Size > maxExtractedBytes-extractedBytes {
 				return invalidPackage("archive exceeds %d extracted bytes", maxExtractedBytes)
 			}

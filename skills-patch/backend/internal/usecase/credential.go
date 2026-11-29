@@ -300,7 +300,7 @@ func (u *Credential) ExchangeEvidenceGrant(
 	hasPolicy := false
 	hasSubject := false
 	for _, proof := range proofs {
-		// A Merkle path authenticates the leaf value, so bind its metadata to the stored target claim.
+		// V1: Bind Merkle proof metadata to the stored target claim to prevent proof relabeling.
 		if proof.CredentialID != targetID || proof.Root != target.MerkleRoot || proof.Index < 0 || proof.Index >= len(target.Claims) ||
 			!bytes.Equal(proof.Signature, target.Signature) {
 			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof

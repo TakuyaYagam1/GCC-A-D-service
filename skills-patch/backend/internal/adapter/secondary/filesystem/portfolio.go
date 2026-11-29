@@ -287,7 +287,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 				return fmt.Errorf("create archive directory: %w", err)
 			}
 
-		case tar.TypeReg, tar.TypeRegA:
+		case tar.TypeReg, 0:
 			if header.Size > maxExtractedBytes-extractedBytes {
 				return invalidPackage("archive exceeds %d extracted bytes", maxExtractedBytes)
 			}
@@ -312,7 +312,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 			}
 
 		case tar.TypeSymlink, tar.TypeLink:
-			// Preview resolves links after extraction, outside the workspace boundary checks.
+			// V2: Reject links because preview resolves them after extraction, outside workspace checks.
 			return invalidPackage("archive links are not supported")
 
 		default:

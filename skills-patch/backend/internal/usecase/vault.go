@@ -213,7 +213,7 @@ func (u *Vault) RecoverVaultRecord(
 	if !validVaultMetadata(metadata) || metadata.ID != recordID {
 		return domain.RecoveredVaultRecord{}, domain.ErrInvalidVaultRecord
 	}
-	// A valid capsule is scoped to one stored record and cannot supply replacement metadata.
+	// V3: Match signed capsule identity to the stored target before authorization checks.
 	if capsule.RecordID != recordID || capsule.OrganizationID != metadata.OrganizationID || capsule.SchemaID != metadata.SchemaID ||
 		!capsule.ExpiresAt.After(u.clock.Now()) {
 		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
