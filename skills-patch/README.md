@@ -4,7 +4,7 @@ Patched reference build of the Skills A/D service.
 
 ## Patch set
 
-[`skills.diff`](skills.diff) contains only production fixes. Generated code, README files, and the write-up are excluded.
+[`skills.diff`](skills.diff) contains only production fixes. Generated code and README files are excluded.
 
 ### V1 - Credential disclosure proof confusion
 
