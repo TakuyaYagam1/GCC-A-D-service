@@ -312,6 +312,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 			}
 
 		case tar.TypeSymlink, tar.TypeLink:
+			// Preview resolves links after extraction, outside the workspace boundary checks.
 			return invalidPackage("archive links are not supported")
 
 		default:

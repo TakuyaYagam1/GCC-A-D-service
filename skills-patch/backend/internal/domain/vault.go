@@ -161,6 +161,7 @@ func (capsule RecoveryCapsule) SigningBytes() ([]byte, error) {
 	binary.BigEndian.PutUint32(length[:], uint32(len(recoveryCapsulePurpose)))
 	encoded = append(encoded, length[:]...)
 	encoded = append(encoded, recoveryCapsulePurpose...)
+	// Bind object identity as well as delegation so a capsule cannot be replayed for another record.
 	recordID := uuid.UUID(capsule.RecordID)
 	organizationID := uuid.UUID(capsule.OrganizationID)
 	schemaID := uuid.UUID(capsule.SchemaID)

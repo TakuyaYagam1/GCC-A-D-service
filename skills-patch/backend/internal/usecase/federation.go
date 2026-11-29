@@ -99,6 +99,7 @@ func (u *Federation) ImportFederationKey(
 	if err := u.bls.ValidatePublicKey(publicKey); err != nil {
 		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation public key: %w", domain.ErrInvalidFederationKey)
 	}
+	// Encoding validation alone does not prove that the importer controls the submitted public key.
 	if err := u.bls.VerifyPoP(publicKey, proof); err != nil {
 		return domain.OrganizationKey{}, fmt.Errorf("verify imported federation proof: %w", domain.ErrInvalidFederationProof)
 	}
