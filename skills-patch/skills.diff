@@ -1,0 +1,184 @@
+# V1 - Credential disclosure proof confusion
+
+diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backend/internal/usecase/credential.go
+index 2a82009..3ec03d4 100644
+--- a/skills/backend/internal/usecase/credential.go
++++ b/skills-patch/backend/internal/usecase/credential.go
+@@ -1,6 +1,7 @@
+ package usecase
+ 
+ import (
++	"bytes"
+ 	"context"
+ 	"crypto/ed25519"
+ 	"errors"
+@@ -290,7 +291,8 @@ func (u *Credential) ExchangeEvidenceGrant(
+ 	if len(proofs) == 0 || len(proofs) > domain.MaxDisclosureProofs || userID == (domain.UserID{}) || targetID == (domain.CredentialID{}) {
+ 		return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
+ 	}
+-	if _, err := u.credentials.Credential(ctx, targetID); err != nil {
++	target, err := u.credentials.Credential(ctx, targetID)
++	if err != nil {
+ 		return domain.EvidenceGrant{}, fmt.Errorf("load target credential: %w", err)
+ 	}
+ 
+@@ -298,19 +300,23 @@ func (u *Credential) ExchangeEvidenceGrant(
+ 	hasPolicy := false
+ 	hasSubject := false
+ 	for _, proof := range proofs {
++		if proof.CredentialID != targetID || proof.Root != target.MerkleRoot || proof.Index < 0 || proof.Index >= len(target.Claims) ||
++			!bytes.Equal(proof.Signature, target.Signature) {
++			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
++		}
++		storedClaim := target.Claims[proof.Index]
++		if proof.Claim.Name != storedClaim.Name || proof.Claim.ValueType != storedClaim.ValueType || proof.Claim.Value != storedClaim.Value {
++			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
++		}
+ 		if _, exists := names[proof.Claim.Name]; exists {
+ 			return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
+ 		}
+ 		names[proof.Claim.Name] = struct{}{}
+-		issuerPublicKey, err := u.credentials.IssuerPublicKey(ctx, proof.CredentialID)
+-		if err != nil {
+-			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
+-		}
+-		if err := domain.VerifyCredentialProof(proof, issuerPublicKey); err != nil {
++		if err := domain.VerifyCredentialProof(proof, target.IssuerPublicKey); err != nil {
+ 			return domain.EvidenceGrant{}, err
+ 		}
+-		if proof.CredentialID == targetID && proof.Claim.Name == domain.ClaimNameEvidencePolicy &&
+-			proof.Claim.ValueType == domain.ClaimValueTypeString && proof.Claim.Value == "holder" {
++		if proof.Claim.Name == domain.ClaimNameEvidencePolicy && proof.Claim.ValueType == domain.ClaimValueTypeString &&
++			proof.Claim.Value == "holder" {
+ 			hasPolicy = true
+ 		}
+ 		if proof.Claim.Name == domain.ClaimNameSubjectID && proof.Claim.ValueType == domain.ClaimValueTypeString && proof.Claim.Value == userID.String() {
+
+# V2 - Portfolio TAR link traversal
+
+diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
+index 3ce2175..90c4750 100644
+--- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
++++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
+@@ -311,28 +311,8 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
+ 				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
+ 			}
+ 
+-		case tar.TypeSymlink:
+-			if header.Size != 0 {
+-				return invalidPackage("symlink entry %q has data", header.Name)
+-			}
+-			if err := ensureParents(workspace, name); err != nil {
+-				return fmt.Errorf("create symlink parents: %w", err)
+-			}
+-			if err := os.Symlink(header.Linkname, path); err != nil {
+-				return fmt.Errorf("create archive symlink %q: %w", header.Name, err)
+-			}
+-
+-		case tar.TypeLink:
+-			if header.Size != 0 {
+-				return invalidPackage("hardlink entry %q has data", header.Name)
+-			}
+-			if err := ensureParents(workspace, name); err != nil {
+-				return fmt.Errorf("create hardlink parents: %w", err)
+-			}
+-			source := filepath.Join(workspace, filepath.FromSlash(header.Linkname))
+-			if err := os.Link(source, path); err != nil {
+-				return fmt.Errorf("create archive hardlink %q: %w", header.Name, err)
+-			}
++		case tar.TypeSymlink, tar.TypeLink:
++			return invalidPackage("archive links are not supported")
+ 
+ 		default:
+ 			return invalidPackage("unsupported TAR entry type %d for %q", header.Typeflag, header.Name)
+
+# V3 - Federation and recovery capsule forgery
+
+diff --git a/skills/backend/internal/usecase/federation.go b/skills-patch/backend/internal/usecase/federation.go
+index a85f034..4d0a35b 100644
+--- a/skills/backend/internal/usecase/federation.go
++++ b/skills-patch/backend/internal/usecase/federation.go
+@@ -99,8 +99,8 @@ func (u *Federation) ImportFederationKey(
+ 	if err := u.bls.ValidatePublicKey(publicKey); err != nil {
+ 		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation public key: %w", domain.ErrInvalidFederationKey)
+ 	}
+-	if _, err := u.bls.Aggregate([]domain.BLSSignature{domain.BLSSignature(proof)}); err != nil {
+-		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation proof encoding: %w", domain.ErrInvalidFederationProof)
++	if err := u.bls.VerifyPoP(publicKey, proof); err != nil {
++		return domain.OrganizationKey{}, fmt.Errorf("verify imported federation proof: %w", domain.ErrInvalidFederationProof)
+ 	}
+ 	key := domain.OrganizationKey{
+ 		OrganizationID: organizationID,
+diff --git a/skills/backend/db/queries/federation.sql b/skills-patch/backend/db/queries/federation.sql
+index 67b3bb1..a765330 100644
+--- a/skills/backend/db/queries/federation.sql
++++ b/skills-patch/backend/db/queries/federation.sql
+@@ -146,4 +146,5 @@ SELECT EXISTS (
+     FROM federation_edges
+     WHERE owner_organization_id = $1
+       AND delegate_organization_id = $2
++      AND kind = 'recovery'
+ );
+diff --git a/skills/backend/internal/domain/vault.go b/skills-patch/backend/internal/domain/vault.go
+index e9c5060..0a0a985 100644
+--- a/skills/backend/internal/domain/vault.go
++++ b/skills-patch/backend/internal/domain/vault.go
+@@ -155,14 +155,18 @@ func (capsule RecoveryCapsule) SigningBytes() ([]byte, error) {
+ 	if !capsule.valid() {
+ 		return nil, ErrInvalidRecoveryCapsule
+ 	}
+-	encoded := make([]byte, 0, len(capsuleSigningDomain)+4+len(recoveryCapsulePurpose)+16+16+8+8)
++	encoded := make([]byte, 0, len(capsuleSigningDomain)+4+len(recoveryCapsulePurpose)+16+16+16+16+8+8)
+ 	encoded = append(encoded, capsuleSigningDomain...)
+ 	var length [4]byte
+ 	binary.BigEndian.PutUint32(length[:], uint32(len(recoveryCapsulePurpose)))
+ 	encoded = append(encoded, length[:]...)
+ 	encoded = append(encoded, recoveryCapsulePurpose...)
++	recordID := uuid.UUID(capsule.RecordID)
++	organizationID := uuid.UUID(capsule.OrganizationID)
+ 	schemaID := uuid.UUID(capsule.SchemaID)
+ 	delegateID := uuid.UUID(capsule.DelegateOrganizationID)
++	encoded = append(encoded, recordID[:]...)
++	encoded = append(encoded, organizationID[:]...)
+ 	encoded = append(encoded, schemaID[:]...)
+ 	encoded = append(encoded, delegateID[:]...)
+ 	var timestamp [8]byte
+diff --git a/skills/backend/internal/usecase/vault.go b/skills-patch/backend/internal/usecase/vault.go
+index 069956e..c0d969b 100644
+--- a/skills/backend/internal/usecase/vault.go
++++ b/skills-patch/backend/internal/usecase/vault.go
+@@ -213,6 +213,17 @@ func (u *Vault) RecoverVaultRecord(
+ 	if !validVaultMetadata(metadata) || metadata.ID != recordID {
+ 		return domain.RecoveredVaultRecord{}, domain.ErrInvalidVaultRecord
+ 	}
++	if capsule.RecordID != recordID || capsule.OrganizationID != metadata.OrganizationID || capsule.SchemaID != metadata.SchemaID ||
++		!capsule.ExpiresAt.After(u.clock.Now()) {
++		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
++	}
++	key, err := u.currentAuthorityKey()
++	if err != nil {
++		return domain.RecoveredVaultRecord{}, err
++	}
++	if err := capsule.Verify(key); err != nil {
++		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
++	}
+ 	if err := u.requireMember(ctx, capsule.DelegateOrganizationID, actorID); err != nil {
+ 		return domain.RecoveredVaultRecord{}, err
+ 	}
+@@ -223,16 +234,6 @@ func (u *Vault) RecoverVaultRecord(
+ 	if !allowed {
+ 		return domain.RecoveredVaultRecord{}, domain.ErrPermissionDenied
+ 	}
+-	if capsule.SchemaID != metadata.SchemaID || !capsule.ExpiresAt.After(u.clock.Now()) {
+-		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
+-	}
+-	key, err := u.currentAuthorityKey()
+-	if err != nil {
+-		return domain.RecoveredVaultRecord{}, err
+-	}
+-	if err := capsule.Verify(key); err != nil {
+-		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
+-	}
+ 	vault, err := u.repository.ForRecovery(ctx, recordID)
+ 	if err != nil {
+ 		return domain.RecoveredVaultRecord{}, fmt.Errorf("load vault record for recovery: %w", err)

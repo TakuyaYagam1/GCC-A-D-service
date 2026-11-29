@@ -10,6 +10,7 @@ through signed recovery capsules.
 ## Project structure
 
 - [`skills/`](skills/) - vulnerable service
+- [`skills-patch/`](skills-patch/) - patched reference service and vulnerability write-up
 - [`checker/`](checker/) - PFR checker for three flag places
 
 ## Vulnerabilities
