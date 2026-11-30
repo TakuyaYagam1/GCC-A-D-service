@@ -155,9 +155,10 @@ function renderOrganizations(preferred = state.selectedOrganization) {
 }
 
 function renderMembers() {
+  const editableMembers = state.members.filter((member) => member.role !== "owner");
   renderOptions(
     "member-role-user",
-    state.members.filter((member) => member.role !== "owner"),
+    editableMembers,
     (member) => `${member.username} · ${member.role}`,
     "No editable members",
   );
@@ -167,6 +168,11 @@ function renderMembers() {
     (member) => `${member.username} · ${member.role}`,
     "No organization members",
   );
+  const form = element("member-role-form");
+  const disabled = editableMembers.length === 0;
+  form.elements.user_id.disabled = disabled;
+  form.elements.role.disabled = disabled;
+  form.querySelector('button[type="submit"]').disabled = disabled;
 }
 
 function renderSchemas(preferred = "") {
@@ -241,7 +247,8 @@ async function loadOrganizations(preferred = state.selectedOrganization) {
 }
 
 async function loadMembers() {
-  if (!state.selectedOrganization) {
+  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
+  if (!state.selectedOrganization || (role !== "owner" && role !== "issuer")) {
     state.members = [];
     renderMembers();
     return;

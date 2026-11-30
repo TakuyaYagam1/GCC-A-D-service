@@ -375,6 +375,11 @@ fieldset {
     padding-inline: 0.75rem;
   }
 
+  .workspace-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
   .context-bar,
   .catalog-row {
     grid-template-columns: 1fr;

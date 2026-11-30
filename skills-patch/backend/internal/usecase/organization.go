@@ -189,8 +189,12 @@ func (u *Organization) ListMembers(
 	limit int,
 	cursor string,
 ) ([]domain.Member, string, error) {
-	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
-		return nil, "", err
+	role, err := u.organizations.RoleFor(ctx, organizationID, actorID)
+	if err != nil {
+		return nil, "", fmt.Errorf("check organization membership: %w", err)
+	}
+	if role != domain.OrgRoleOwner && role != domain.OrgRoleIssuer {
+		return nil, "", domain.ErrPermissionDenied
 	}
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err

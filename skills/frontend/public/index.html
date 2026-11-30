@@ -31,7 +31,7 @@
         <p id="auth-help">Use your account to manage credentials, portfolios, and recovery.</p>
         <form id="auth-form" class="form-stack">
           <label>Username
-            <input id="auth-username" name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" autocomplete="username" required>
+            <input id="auth-username" name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" autocomplete="username" required>
           </label>
           <label>Password
             <input id="auth-password" name="password" type="password" minlength="1" maxlength="128" autocomplete="current-password" required>
@@ -260,7 +260,7 @@
                 <button id="portfolio-preview" class="secondary" type="button">Preview sample</button>
               </div>
               <form id="package-upload-form" class="form-stack">
-                <label>TAR archive, up to 1 MiB
+                <label>TAR archive containing sample.json, up to 1 MiB
                   <input name="archive" type="file" accept=".tar,application/x-tar" required>
                 </label>
                 <button type="submit">Upload package</button>
