@@ -1,7 +1,6 @@
 package previewworker
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -19,7 +18,6 @@ const (
 	requestMagic      = "PVW1"
 	requestHeaderSize = 8
 	portfolioIDSize   = 16
-	maxResponseBytes  = 64 << 10
 )
 
 type Client struct {
@@ -84,7 +82,7 @@ func (c *Client) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMe
 		return nil, previewError(requestCtx, err)
 	}
 	responseLength := binary.BigEndian.Uint32(responseHeader[:])
-	if responseLength == 0 || responseLength > maxResponseBytes {
+	if responseLength == 0 || responseLength > domain.MaxPortfolioSampleBytes {
 		return nil, fmt.Errorf("%w: invalid response length %d", domain.ErrPreviewUnavailable, responseLength)
 	}
 	response := make([]byte, int(responseLength))
@@ -98,8 +96,7 @@ func (c *Client) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMe
 		}
 		return nil, fmt.Errorf("%w: response contains trailing data", domain.ErrPreviewUnavailable)
 	}
-	trimmed := bytes.TrimSpace(response)
-	if !json.Valid(trimmed) || len(trimmed) == 0 || trimmed[0] != '{' {
+	if !domain.ValidPortfolioSample(response) {
 		return nil, fmt.Errorf("%w: response is not a JSON object", domain.ErrPreviewUnavailable)
 	}
 	return json.RawMessage(response), nil

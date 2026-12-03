@@ -277,6 +277,9 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 		path := filepath.Join(workspace, name)
 		switch header.Typeflag {
 		case tar.TypeDir:
+			if name == "sample.json" {
+				return invalidPackage("sample.json cannot be a directory")
+			}
 			if header.Size != 0 {
 				return invalidPackage("directory entry %q has data", header.Name)
 			}
@@ -299,7 +302,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 			if err != nil {
 				return fmt.Errorf("create archive file %q: %w", header.Name, err)
 			}
-			_, copyErr := io.CopyN(file, reader, header.Size)
+			copyErr := writeArchiveFile(file, reader, name, header.Size)
 			closeErr := file.Close()
 			if copyErr != nil {
 				if contextErr := ctx.Err(); contextErr != nil {
@@ -312,7 +315,7 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 			}
 
 		case tar.TypeSymlink, tar.TypeLink:
-			// V2: Reject links because preview resolves them after extraction, outside workspace checks.
+			// V2: Only store directories and regular files in new workspaces.
 			return invalidPackage("archive links are not supported")
 
 		default:
@@ -328,7 +331,29 @@ func extractArchive(ctx context.Context, workspace string, archive io.Reader) er
 	if limited.N == 0 {
 		return invalidPackage("archive exceeds %d bytes", maxArchiveBytes)
 	}
+	if _, ok := seen["sample.json"]; !ok {
+		return invalidPackage("missing sample.json")
+	}
 	return nil
+}
+
+func writeArchiveFile(file *os.File, reader io.Reader, name string, size int64) error {
+	if name != "sample.json" {
+		_, err := io.CopyN(file, reader, size)
+		return err
+	}
+	if size > domain.MaxPortfolioSampleBytes {
+		return domain.ErrInvalidPortfolioSample
+	}
+	data := make([]byte, size)
+	if _, err := io.ReadFull(reader, data); err != nil {
+		return err
+	}
+	if !domain.ValidPortfolioSample(data) {
+		return domain.ErrInvalidPortfolioSample
+	}
+	_, err := file.Write(data)
+	return err
 }
 
 func localEntryName(name string) (string, error) {

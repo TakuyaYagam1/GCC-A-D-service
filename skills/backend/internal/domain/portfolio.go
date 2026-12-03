@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -22,8 +24,9 @@ var (
 )
 
 const (
-	portfolioNameMaxRunes = 128
-	holderMessageMaxRunes = 4096
+	portfolioNameMaxRunes   = 128
+	holderMessageMaxRunes   = 4096
+	MaxPortfolioSampleBytes = 64 << 10
 )
 
 const portfolioCursorPrefix = "por1."
@@ -77,6 +80,14 @@ func ParseHolderMessage(value string) (HolderMessage, error) {
 		return "", ErrInvalidHolderMessage
 	}
 	return HolderMessage(value), nil
+}
+
+func ValidPortfolioSample(data []byte) bool {
+	if len(data) > MaxPortfolioSampleBytes {
+		return false
+	}
+	data = bytes.TrimLeft(data, " \t\r\n")
+	return len(data) > 0 && data[0] == '{' && utf8.Valid(data) && json.Valid(data)
 }
 
 type Portfolio struct {

@@ -59,7 +59,7 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
 diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
 --- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
-@@ -311,29 +311,10 @@
+@@ -314,29 +314,10 @@
  				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
  			}
  
@@ -74,7 +74,7 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
 -				return fmt.Errorf("create archive symlink %q: %w", header.Name, err)
 -			}
 +		case tar.TypeSymlink, tar.TypeLink:
-+			// V2: Reject links because preview resolves them after extraction, outside workspace checks.
++			// V2: Only store directories and regular files in new workspaces.
 +			return invalidPackage("archive links are not supported")
  
 -		case tar.TypeLink:
@@ -92,6 +92,73 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
  		default:
  			return invalidPackage("unsupported TAR entry type %d for %q", header.Typeflag, header.Name)
  		}
+diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
+--- a/skills/backend/internal/adapter/primary/previewworker/portfolio.go
++++ b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
+@@ -121,24 +121,19 @@
+ }
+ 
+ func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
+-	workspace := filepath.Join(h.root, id.String(), "workspace")
+-	absoluteWorkspace, err := filepath.Abs(workspace)
++	file, err := h.openSample(id)
+ 	if err != nil {
+-		return nil, fmt.Errorf("resolve workspace: %w", err)
+-	}
+-	samplePath := filepath.Join(absoluteWorkspace, "sample.json")
+-	relative, err := filepath.Rel(absoluteWorkspace, samplePath)
+-	if err != nil {
+-		return nil, fmt.Errorf("check sample path: %w", err)
+-	}
+-	if !filepath.IsLocal(relative) {
+-		return nil, errors.New("sample path is outside workspace")
+-	}
+-	file, err := os.Open(samplePath)
+-	if err != nil {
+ 		return nil, fmt.Errorf("open sample: %w", err)
+ 	}
+ 	defer file.Close()
++	// V2: Inspect the opened inode before reading, including on volumes from earlier builds.
++	var stat syscall.Stat_t
++	if err := syscall.Fstat(int(file.Fd()), &stat); err != nil {
++		return nil, fmt.Errorf("inspect sample: %w", err)
++	}
++	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Nlink != 1 || stat.Size > domain.MaxPortfolioSampleBytes {
++		return nil, domain.ErrInvalidPortfolioSample
++	}
+ 	data, err := io.ReadAll(io.LimitReader(file, domain.MaxPortfolioSampleBytes+1))
+ 	if err != nil {
+ 		return nil, fmt.Errorf("read sample: %w", err)
+@@ -149,6 +144,29 @@
+ 	return json.RawMessage(data), nil
+ }
+ 
++func (h *Handler) openSample(id domain.PortfolioID) (*os.File, error) {
++	const dirFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
++	dir, err := syscall.Open(h.root, dirFlags, 0)
++	if err != nil {
++		return nil, err
++	}
++	// V2: Pin each directory so a workspace replacement cannot redirect the next lookup.
++	for _, name := range [...]string{id.String(), "workspace"} {
++		next, err := syscall.Openat(dir, name, dirFlags, 0)
++		syscall.Close(dir)
++		if err != nil {
++			return nil, err
++		}
++		dir = next
++	}
++	defer syscall.Close(dir)
++	fd, err := syscall.Openat(dir, "sample.json", syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_NOCTTY|syscall.O_CLOEXEC, 0)
++	if err != nil {
++		return nil, err
++	}
++	return os.NewFile(uintptr(fd), "sample.json"), nil
++}
++
+ func writeResponse(connection net.Conn, body []byte) {
+ 	if len(body) > domain.MaxPortfolioSampleBytes {
+ 		body = nil
 
 # V3 - Federation and recovery capsule forgery
 

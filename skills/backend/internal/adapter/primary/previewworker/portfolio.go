@@ -22,7 +22,6 @@ const (
 	requestMagic      = "PVW1"
 	requestHeaderSize = 8
 	portfolioIDSize   = 16
-	maxSampleBytes    = 64 << 10
 )
 
 type Handler struct {
@@ -114,7 +113,7 @@ func (h *Handler) serveConnection(connection net.Conn) {
 		return
 	}
 	preview, err := h.preview(domain.PortfolioID(idBytes))
-	if err != nil || len(preview) > maxSampleBytes {
+	if err != nil {
 		writeResponse(connection, nil)
 		return
 	}
@@ -140,25 +139,18 @@ func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
 		return nil, fmt.Errorf("open sample: %w", err)
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxSampleBytes+1))
+	data, err := io.ReadAll(io.LimitReader(file, domain.MaxPortfolioSampleBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read sample: %w", err)
 	}
-	if len(data) > maxSampleBytes {
-		return nil, domain.ErrInvalidPortfolioSample
-	}
-	var sample map[string]json.RawMessage
-	if err := json.Unmarshal(data, &sample); err != nil {
-		return nil, fmt.Errorf("decode sample: %w", err)
-	}
-	if sample == nil {
+	if !domain.ValidPortfolioSample(data) {
 		return nil, domain.ErrInvalidPortfolioSample
 	}
 	return json.RawMessage(data), nil
 }
 
 func writeResponse(connection net.Conn, body []byte) {
-	if len(body) > maxSampleBytes {
+	if len(body) > domain.MaxPortfolioSampleBytes {
 		body = nil
 	}
 	var header [4]byte

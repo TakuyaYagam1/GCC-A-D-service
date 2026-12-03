@@ -14,9 +14,11 @@ Evidence grants now accept only proofs from the target credential. Each proof mu
 
 ### V2 - Portfolio TAR link traversal
 
-Portfolio packages now accept directories and regular files only. Symbolic and hard links are rejected before the preview workspace is installed.
+New packages accept only directories and regular files. Preview checks the file it actually opens, so the same link policy applies to workspaces already on disk. A valid portfolio does not need to be reimported after upgrading.
 
-- [TAR link rejection](backend/internal/adapter/secondary/filesystem/portfolio.go#L314-L316)
+- [Reject links during import](backend/internal/adapter/secondary/filesystem/portfolio.go#L317-L319)
+- [Open the saved sample without following links](backend/internal/adapter/primary/previewworker/portfolio.go#L147-L167)
+- [Require a regular file with one hard link before reading](backend/internal/adapter/primary/previewworker/portfolio.go#L123-L136)
 
 ### V3 - Federation and recovery capsule forgery
 

@@ -22,7 +22,6 @@ const (
 	requestMagic      = "PVW1"
 	requestHeaderSize = 8
 	portfolioIDSize   = 16
-	maxSampleBytes    = 64 << 10
 )
 
 type Handler struct {
@@ -114,7 +113,7 @@ func (h *Handler) serveConnection(connection net.Conn) {
 		return
 	}
 	preview, err := h.preview(domain.PortfolioID(idBytes))
-	if err != nil || len(preview) > maxSampleBytes {
+	if err != nil {
 		writeResponse(connection, nil)
 		return
 	}
@@ -122,43 +121,54 @@ func (h *Handler) serveConnection(connection net.Conn) {
 }
 
 func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
-	workspace := filepath.Join(h.root, id.String(), "workspace")
-	absoluteWorkspace, err := filepath.Abs(workspace)
-	if err != nil {
-		return nil, fmt.Errorf("resolve workspace: %w", err)
-	}
-	samplePath := filepath.Join(absoluteWorkspace, "sample.json")
-	relative, err := filepath.Rel(absoluteWorkspace, samplePath)
-	if err != nil {
-		return nil, fmt.Errorf("check sample path: %w", err)
-	}
-	if !filepath.IsLocal(relative) {
-		return nil, errors.New("sample path is outside workspace")
-	}
-	file, err := os.Open(samplePath)
+	file, err := h.openSample(id)
 	if err != nil {
 		return nil, fmt.Errorf("open sample: %w", err)
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxSampleBytes+1))
+	// V2: Inspect the opened inode before reading, including on volumes from earlier builds.
+	var stat syscall.Stat_t
+	if err := syscall.Fstat(int(file.Fd()), &stat); err != nil {
+		return nil, fmt.Errorf("inspect sample: %w", err)
+	}
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Nlink != 1 || stat.Size > domain.MaxPortfolioSampleBytes {
+		return nil, domain.ErrInvalidPortfolioSample
+	}
+	data, err := io.ReadAll(io.LimitReader(file, domain.MaxPortfolioSampleBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read sample: %w", err)
 	}
-	if len(data) > maxSampleBytes {
-		return nil, domain.ErrInvalidPortfolioSample
-	}
-	var sample map[string]json.RawMessage
-	if err := json.Unmarshal(data, &sample); err != nil {
-		return nil, fmt.Errorf("decode sample: %w", err)
-	}
-	if sample == nil {
+	if !domain.ValidPortfolioSample(data) {
 		return nil, domain.ErrInvalidPortfolioSample
 	}
 	return json.RawMessage(data), nil
 }
 
+func (h *Handler) openSample(id domain.PortfolioID) (*os.File, error) {
+	const dirFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	dir, err := syscall.Open(h.root, dirFlags, 0)
+	if err != nil {
+		return nil, err
+	}
+	// V2: Pin each directory so a workspace replacement cannot redirect the next lookup.
+	for _, name := range [...]string{id.String(), "workspace"} {
+		next, err := syscall.Openat(dir, name, dirFlags, 0)
+		syscall.Close(dir)
+		if err != nil {
+			return nil, err
+		}
+		dir = next
+	}
+	defer syscall.Close(dir)
+	fd, err := syscall.Openat(dir, "sample.json", syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_NOCTTY|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), "sample.json"), nil
+}
+
 func writeResponse(connection net.Conn, body []byte) {
-	if len(body) > maxSampleBytes {
+	if len(body) > domain.MaxPortfolioSampleBytes {
 		body = nil
 	}
 	var header [4]byte
