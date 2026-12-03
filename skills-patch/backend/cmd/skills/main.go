@@ -24,6 +24,7 @@ const previewRequestTimeout = 5 * time.Second
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+
 	defer stop()
 
 	if err := run(ctx, os.Args[1:]); err != nil {
@@ -34,9 +35,11 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	command := "serve"
+
 	if len(args) > 1 {
 		return errors.New("usage: skills [serve|preview-worker|migrate|migrate-down]")
 	}
+
 	if len(args) == 1 {
 		command = args[0]
 	}
@@ -44,12 +47,15 @@ func run(ctx context.Context, args []string) error {
 	switch command {
 	case "serve":
 		cfg, err := config.Load()
+
 		if err != nil {
 			return err
 		}
+
 		if err := migrate(ctx, "up", cfg.PostgresDSN); err != nil {
 			return fmt.Errorf("apply database migrations: %w", err)
 		}
+
 		return bootstrap.Run(ctx, cfg)
 	case "preview-worker":
 		return runPreviewWorker(ctx)
@@ -64,22 +70,31 @@ func run(ctx context.Context, args []string) error {
 
 func runPreviewWorker(ctx context.Context) error {
 	root := os.Getenv("PORTFOLIO_ROOT")
+
 	if root == "" {
 		return errors.New("PORTFOLIO_ROOT is required")
 	}
+
 	absoluteRoot, err := filepath.Abs(root)
+
 	if err != nil {
 		return fmt.Errorf("resolve portfolio root: %w", err)
 	}
+
 	handler, err := previewworker.NewHandler(absoluteRoot, previewRequestTimeout)
+
 	if err != nil {
 		return err
 	}
+
 	listener, err := previewworker.Listen(filepath.Join(absoluteRoot, previewworker.SocketName))
+
 	if err != nil {
 		return err
 	}
+
 	defer listener.Close()
+
 	return handler.Serve(ctx, listener)
 }
 
@@ -87,26 +102,32 @@ func migrate(ctx context.Context, action, dsn string) error {
 	if action != "up" && action != "down" {
 		return fmt.Errorf("unsupported migration action: %s", action)
 	}
+
 	if strings.TrimSpace(dsn) == "" {
 		return errors.New("POSTGRES_DSN is required")
 	}
 
 	database, err := sql.Open("pgx", dsn)
+
 	if err != nil {
 		return fmt.Errorf("open PostgreSQL: %w", err)
 	}
+
 	database.SetMaxOpenConns(1)
 	database.SetMaxIdleConns(1)
+
 	if err := database.PingContext(ctx); err != nil {
 		_ = database.Close()
 		return fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, database, fs.FS(os.DirFS("db/migrations")))
+
 	if err != nil {
 		_ = database.Close()
 		return fmt.Errorf("configure PostgreSQL migrations: %w", err)
 	}
+
 	defer func() {
 		_ = provider.Close()
 	}()
@@ -116,8 +137,10 @@ func migrate(ctx context.Context, action, dsn string) error {
 	} else {
 		_, err = provider.Down(ctx)
 	}
+
 	if err != nil {
 		return fmt.Errorf("run PostgreSQL migrations: %w", err)
 	}
+
 	return nil
 }

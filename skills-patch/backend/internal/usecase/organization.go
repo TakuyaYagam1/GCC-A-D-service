@@ -35,6 +35,7 @@ func NewOrganization(
 	if organizations == nil || invitations == nil || clock == nil || tokens == nil {
 		return nil, errors.New("organization dependencies are required")
 	}
+
 	return &Organization{
 		organizations: organizations,
 		invitations:   invitations,
@@ -45,21 +46,27 @@ func NewOrganization(
 
 func (u *Organization) CreateOrganization(ctx context.Context, userID domain.UserID, value string) (domain.Organization, error) {
 	name, err := domain.NormalizeOrganizationName(value)
+
 	if err != nil {
 		return domain.Organization{}, err
 	}
+
 	organization, err := u.organizations.CreateWithOwner(ctx, userID, name)
+
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("create organization with owner: %w", err)
 	}
+
 	return organization, nil
 }
 
 func (u *Organization) GetOrganization(ctx context.Context, userID domain.UserID, organizationID domain.OrgID) (domain.Organization, error) {
 	organization, err := u.organizations.GetForUser(ctx, organizationID, userID)
+
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("get organization for member: %w", err)
 	}
+
 	return organization, nil
 }
 
@@ -72,24 +79,33 @@ func (u *Organization) ListOrganizations(
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
+
 	var after *domain.OrgID
+
 	if cursor != "" {
 		id, err := domain.ParseOrgCursor(cursor)
+
 		if err != nil {
 			return nil, "", err
 		}
+
 		after = &id
 	}
+
 	items, hasMore, err := u.organizations.ListForUser(ctx, userID, after, limit)
+
 	if err != nil {
 		return nil, "", fmt.Errorf("list organizations for member: %w", err)
 	}
+
 	if !hasMore {
 		return items, "", nil
 	}
+
 	if len(items) == 0 {
 		return nil, "", errors.New("organization repository returned an empty continuation page")
 	}
+
 	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
 }
 
@@ -102,28 +118,39 @@ func (u *Organization) SearchDirectory(
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
+
 	name, err := domain.NormalizeOrganizationName(query)
+
 	if err != nil {
 		return nil, "", err
 	}
+
 	var after *domain.OrgID
+
 	if cursor != "" {
 		id, err := domain.ParseOrgCursor(cursor)
+
 		if err != nil {
 			return nil, "", err
 		}
+
 		after = &id
 	}
+
 	items, hasMore, err := u.organizations.Search(ctx, name, after, limit)
+
 	if err != nil {
 		return nil, "", fmt.Errorf("search organization directory: %w", err)
 	}
+
 	if !hasMore {
 		return items, "", nil
 	}
+
 	if len(items) == 0 {
 		return nil, "", errors.New("organization repository returned an empty directory continuation page")
 	}
+
 	return items, domain.EncodeOrgCursor(items[len(items)-1].ID), nil
 }
 
@@ -134,25 +161,31 @@ func (u *Organization) CreateInvitation(
 	role domain.OrgRole,
 ) (domain.Invitation, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
+
 	if err != nil {
 		return domain.Invitation{}, err
 	}
+
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return domain.Invitation{}, err
 	}
 
 	rawToken := make([]byte, invitationTokenSize)
+
 	if _, err := io.ReadFull(u.tokens, rawToken); err != nil {
 		return domain.Invitation{}, fmt.Errorf("generate invitation token: %w", err)
 	}
+
 	token := base64.RawURLEncoding.EncodeToString(rawToken)
 	tokenHash := domain.TokenHash(sha256.Sum256(rawToken))
 	createdAt := u.clock.Now().UTC()
 	expiresAt := createdAt.Add(invitationTokenLifetime)
 	id, err := u.invitations.Create(ctx, organizationID, actorID, assignableRole, tokenHash, createdAt, expiresAt)
+
 	if err != nil {
 		return domain.Invitation{}, fmt.Errorf("create invitation: %w", err)
 	}
+
 	return domain.Invitation{
 		ID:             id,
 		OrganizationID: organizationID,
@@ -164,17 +197,23 @@ func (u *Organization) CreateInvitation(
 
 func (u *Organization) AcceptInvitation(ctx context.Context, userID domain.UserID, token string) (domain.OrganizationMembership, error) {
 	tokenHash, err := invitationTokenHash(token)
+
 	if err != nil {
 		return domain.OrganizationMembership{}, err
 	}
+
 	organizationID, role, err := u.invitations.Consume(ctx, userID, tokenHash, u.clock.Now().UTC())
+
 	if err != nil {
 		return domain.OrganizationMembership{}, fmt.Errorf("consume invitation: %w", err)
 	}
+
 	organization, err := u.organizations.GetForUser(ctx, organizationID, userID)
+
 	if err != nil {
 		return domain.OrganizationMembership{}, fmt.Errorf("read accepted organization: %w", err)
 	}
+
 	return domain.OrganizationMembership{
 		OrganizationID:   organization.ID,
 		OrganizationName: organization.Name,
@@ -190,33 +229,45 @@ func (u *Organization) ListMembers(
 	cursor string,
 ) ([]domain.Member, string, error) {
 	role, err := u.organizations.RoleFor(ctx, organizationID, actorID)
+
 	if err != nil {
 		return nil, "", fmt.Errorf("check organization membership: %w", err)
 	}
+
 	if role != domain.OrgRoleOwner && role != domain.OrgRoleIssuer {
 		return nil, "", domain.ErrPermissionDenied
 	}
+
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
+
 	var after *domain.UserID
+
 	if cursor != "" {
 		id, err := domain.ParseMemberCursor(cursor)
+
 		if err != nil {
 			return nil, "", err
 		}
+
 		after = &id
 	}
+
 	items, hasMore, err := u.organizations.ListMembers(ctx, organizationID, after, limit)
+
 	if err != nil {
 		return nil, "", fmt.Errorf("list organization members: %w", err)
 	}
+
 	if !hasMore {
 		return items, "", nil
 	}
+
 	if len(items) == 0 {
 		return nil, "", errors.New("organization repository returned an empty member continuation page")
 	}
+
 	return items, domain.EncodeMemberCursor(items[len(items)-1].UserID), nil
 }
 
@@ -228,37 +279,49 @@ func (u *Organization) UpdateMemberRole(
 	role domain.OrgRole,
 ) (domain.Member, error) {
 	assignableRole, err := domain.ParseAssignableOrgRole(string(role))
+
 	if err != nil {
 		return domain.Member{}, err
 	}
+
 	if err := u.requireOwner(ctx, organizationID, actorID); err != nil {
 		return domain.Member{}, err
 	}
+
 	currentRole, err := u.organizations.RoleFor(ctx, organizationID, targetID)
+
 	if err != nil {
 		return domain.Member{}, fmt.Errorf("load target membership: %w", err)
 	}
+
 	if currentRole == domain.OrgRoleOwner {
 		return domain.Member{}, domain.ErrOwnerRoleProtected
 	}
+
 	if err := u.organizations.SetRole(ctx, organizationID, targetID, assignableRole); err != nil {
 		return domain.Member{}, fmt.Errorf("update membership role: %w", err)
 	}
+
 	member, err := u.organizations.GetMember(ctx, organizationID, targetID)
+
 	if err != nil {
 		return domain.Member{}, fmt.Errorf("read updated membership: %w", err)
 	}
+
 	return member, nil
 }
 
 func (u *Organization) requireOwner(ctx context.Context, organizationID domain.OrgID, userID domain.UserID) error {
 	role, err := u.organizations.RoleFor(ctx, organizationID, userID)
+
 	if err != nil {
 		return fmt.Errorf("check organization membership: %w", err)
 	}
+
 	if role != domain.OrgRoleOwner {
 		return domain.ErrPermissionDenied
 	}
+
 	return nil
 }
 
@@ -266,6 +329,7 @@ func validatePageLimit(limit int) error {
 	if limit < 1 || limit > organizationPageMax {
 		return domain.ErrInvalidPageLimit
 	}
+
 	return nil
 }
 
@@ -273,9 +337,12 @@ func invitationTokenHash(token string) (domain.TokenHash, error) {
 	if len(token) != base64.RawURLEncoding.EncodedLen(invitationTokenSize) {
 		return domain.TokenHash{}, domain.ErrInvalidInvitationToken
 	}
+
 	raw, err := base64.RawURLEncoding.DecodeString(token)
+
 	if err != nil || len(raw) != invitationTokenSize || base64.RawURLEncoding.EncodeToString(raw) != token {
 		return domain.TokenHash{}, domain.ErrInvalidInvitationToken
 	}
+
 	return domain.TokenHash(sha256.Sum256(raw)), nil
 }

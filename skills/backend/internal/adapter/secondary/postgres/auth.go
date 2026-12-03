@@ -50,35 +50,45 @@ func (s *UserStore) Create(ctx context.Context, username domain.Username, passwo
 		Username:     string(username),
 		PasswordHash: string(passwordHash),
 	})
+
 	if err != nil {
 		var postgresError *pgconn.PgError
+
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" && postgresError.ConstraintName == "users_username_unique" {
 			return domain.User{}, domain.ErrUsernameConflict
 		}
+
 		return domain.User{}, fmt.Errorf("insert user: %w", err)
 	}
+
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
 func (s *UserStore) ByUsername(ctx context.Context, username domain.Username) (domain.User, error) {
 	row, err := s.queries.GetUserByUsername(ctx, string(username))
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, domain.ErrUserNotFound
 	}
+
 	if err != nil {
 		return domain.User{}, fmt.Errorf("select user by username: %w", err)
 	}
+
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
 func (s *UserStore) ByID(ctx context.Context, id domain.UserID) (domain.User, error) {
 	row, err := s.queries.GetUserByID(ctx, uuidFromUserID(id))
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, domain.ErrUserNotFound
 	}
+
 	if err != nil {
 		return domain.User{}, fmt.Errorf("select user by id: %w", err)
 	}
+
 	return userFromRow(row.ID, row.Username, row.PasswordHash, row.CreatedAt.Time), nil
 }
 
@@ -97,11 +107,14 @@ func (s *SessionStore) Create(
 		},
 	}); err != nil {
 		var postgresError *pgconn.PgError
+
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" {
 			return domain.ErrSessionConflict
 		}
+
 		return fmt.Errorf("insert refresh session: %w", err)
 	}
+
 	return nil
 }
 
@@ -111,21 +124,26 @@ func (s *SessionStore) Rotate(
 	expiresAt time.Time,
 ) (domain.UserID, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+
 	if err != nil {
 		return domain.UserID{}, fmt.Errorf("begin refresh rotation: %w", err)
 	}
+
 	defer func() {
 		_ = transaction.Rollback(context.WithoutCancel(ctx))
 	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.GetSessionForUpdate(ctx, oldHash[:])
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.UserID{}, domain.ErrSessionNotFound
 	}
+
 	if err != nil {
 		return domain.UserID{}, fmt.Errorf("lock refresh session: %w", err)
 	}
+
 	if row.RevokedAt.Valid {
 		return domain.UserID{}, domain.ErrSessionRevoked
 	}
@@ -134,12 +152,15 @@ func (s *SessionStore) Rotate(
 		TokenHash:      oldHash[:],
 		ReplacedByHash: newHash[:],
 	})
+
 	if err != nil {
 		return domain.UserID{}, fmt.Errorf("revoke old refresh session: %w", err)
 	}
+
 	if updated != 1 {
 		return domain.UserID{}, domain.ErrSessionExpired
 	}
+
 	if err := queries.CreateSession(ctx, sqlc.CreateSessionParams{
 		UserID:    row.UserID,
 		TokenHash: newHash[:],
@@ -149,88 +170,115 @@ func (s *SessionStore) Rotate(
 		},
 	}); err != nil {
 		var postgresError *pgconn.PgError
+
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" {
 			return domain.UserID{}, domain.ErrSessionConflict
 		}
+
 		return domain.UserID{}, fmt.Errorf("insert replacement refresh session: %w", err)
 	}
+
 	if err := transaction.Commit(ctx); err != nil {
 		return domain.UserID{}, fmt.Errorf("commit refresh rotation: %w", err)
 	}
+
 	return domain.UserID(row.UserID), nil
 }
 
 func (s *SessionStore) Revoke(ctx context.Context, tokenHash domain.TokenHash) error {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+
 	if err != nil {
 		return fmt.Errorf("begin refresh revocation: %w", err)
 	}
+
 	defer func() {
 		_ = transaction.Rollback(context.WithoutCancel(ctx))
 	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.GetSessionForUpdate(ctx, tokenHash[:])
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrSessionNotFound
 	}
+
 	if err != nil {
 		return fmt.Errorf("lock refresh session: %w", err)
 	}
+
 	if row.RevokedAt.Valid {
 		return domain.ErrSessionRevoked
 	}
+
 	updated, err := queries.MarkSessionRevoked(ctx, tokenHash[:])
+
 	if err != nil {
 		return fmt.Errorf("revoke refresh session: %w", err)
 	}
+
 	if updated != 1 {
 		return domain.ErrSessionRevoked
 	}
+
 	if err := transaction.Commit(ctx); err != nil {
 		return fmt.Errorf("commit refresh revocation: %w", err)
 	}
+
 	return nil
 }
 
 func (s *SessionStore) Current(ctx context.Context) (domain.AccessKey, error) {
 	s.keyMu.Lock()
+
 	defer s.keyMu.Unlock()
+
 	if s.keyLoaded {
 		return s.currentKey, nil
 	}
 
 	row, err := s.queries.GetAccessSigningKey(ctx)
+
 	if err == nil {
 		key, err := accessKeyFromBytes(row.PrivateKey, row.PublicKey)
+
 		if err != nil {
 			return domain.AccessKey{}, err
 		}
+
 		s.currentKey, s.keyLoaded = key, true
 		return key, nil
 	}
+
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return domain.AccessKey{}, fmt.Errorf("select access signing key: %w", err)
 	}
 
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+
 	if err != nil {
 		return domain.AccessKey{}, fmt.Errorf("generate access signing key: %w", err)
 	}
+
 	if err := s.queries.InsertAccessSigningKey(ctx, sqlc.InsertAccessSigningKeyParams{
 		PrivateKey: privateKey,
 		PublicKey:  publicKey,
 	}); err != nil {
 		return domain.AccessKey{}, fmt.Errorf("persist access signing key: %w", err)
 	}
+
 	row, err = s.queries.GetAccessSigningKey(ctx)
+
 	if err != nil {
 		return domain.AccessKey{}, fmt.Errorf("read persisted access signing key: %w", err)
 	}
+
 	key, err := accessKeyFromBytes(row.PrivateKey, row.PublicKey)
+
 	if err != nil {
 		return domain.AccessKey{}, err
 	}
+
 	s.currentKey, s.keyLoaded = key, true
 	return key, nil
 }
@@ -239,12 +287,15 @@ func accessKeyFromBytes(privateValue, publicValue []byte) (domain.AccessKey, err
 	if len(privateValue) != ed25519.PrivateKeySize || len(publicValue) != ed25519.PublicKeySize {
 		return domain.AccessKey{}, errors.New("persisted Ed25519 key has an invalid size")
 	}
+
 	privateKey := append(ed25519.PrivateKey(nil), privateValue...)
 	publicKey := append(ed25519.PublicKey(nil), publicValue...)
 	derived, ok := privateKey.Public().(ed25519.PublicKey)
+
 	if !ok || subtle.ConstantTimeCompare(derived, publicKey) != 1 {
 		return domain.AccessKey{}, errors.New("persisted Ed25519 key pair does not match")
 	}
+
 	return domain.AccessKey{
 		PrivateKey: privateKey,
 		PublicKey:  publicKey,
@@ -269,5 +320,7 @@ func uuidFromUserID(id domain.UserID) uuid.UUID {
 }
 
 var _ outbound.UserRepository = (*UserStore)(nil)
+
 var _ outbound.SessionStore = (*SessionStore)(nil)
+
 var _ outbound.AccessKeyStore = (*SessionStore)(nil)

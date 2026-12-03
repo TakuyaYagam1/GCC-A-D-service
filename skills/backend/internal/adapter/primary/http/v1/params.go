@@ -28,6 +28,7 @@ func validRequestID(requestID string) bool {
 	if len(requestID) == 0 || len(requestID) > 64 {
 		return false
 	}
+
 	for _, character := range requestID {
 		if (character >= 'a' && character <= 'z') ||
 			(character >= 'A' && character <= 'Z') ||
@@ -35,15 +36,19 @@ func validRequestID(requestID string) bool {
 			character == '-' || character == '_' || character == '.' {
 			continue
 		}
+
 		return false
 	}
+
 	return true
 }
 
 func newRequestID() string {
 	var id [16]byte
+
 	if _, err := rand.Read(id[:]); err == nil {
 		return hex.EncodeToString(id[:])
 	}
+
 	return fmt.Sprintf("%016x%016x", uint64(time.Now().UnixNano()), requestIDFallbackCounter.Add(1))
 }

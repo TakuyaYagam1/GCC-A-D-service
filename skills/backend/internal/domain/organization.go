@@ -43,9 +43,11 @@ func (id OrgID) String() string {
 
 func ParseOrgID(value string) (OrgID, error) {
 	id, err := uuid.Parse(value)
+
 	if err != nil {
 		return OrgID{}, err
 	}
+
 	return OrgID(id), nil
 }
 
@@ -59,14 +61,17 @@ type OrganizationName string
 
 func NormalizeOrganizationName(value string) (OrganizationName, error) {
 	value = strings.TrimSpace(value)
+
 	if !utf8.ValidString(value) || utf8.RuneCountInString(value) == 0 || utf8.RuneCountInString(value) > organizationNameMaxRunes {
 		return "", ErrInvalidOrganizationName
 	}
+
 	for _, character := range value {
 		if unicode.IsControl(character) {
 			return "", ErrInvalidOrganizationName
 		}
 	}
+
 	return OrganizationName(value), nil
 }
 
@@ -80,6 +85,7 @@ const (
 
 func ParseOrgRole(value string) (OrgRole, error) {
 	role := OrgRole(value)
+
 	switch role {
 	case OrgRoleOwner, OrgRoleIssuer, OrgRoleMember:
 		return role, nil
@@ -90,9 +96,11 @@ func ParseOrgRole(value string) (OrgRole, error) {
 
 func ParseAssignableOrgRole(value string) (OrgRole, error) {
 	role, err := ParseOrgRole(value)
+
 	if err != nil || role == OrgRoleOwner {
 		return "", ErrInvalidOrgRole
 	}
+
 	return role, nil
 }
 
@@ -136,9 +144,11 @@ func EncodeOrgCursor(id OrgID) string {
 
 func ParseOrgCursor(value string) (OrgID, error) {
 	id, err := parseCursor(value, organizationCursorPrefix)
+
 	if err != nil {
 		return OrgID{}, err
 	}
+
 	return OrgID(id), nil
 }
 
@@ -149,9 +159,11 @@ func EncodeMemberCursor(id UserID) string {
 
 func ParseMemberCursor(value string) (UserID, error) {
 	id, err := parseCursor(value, memberCursorPrefix)
+
 	if err != nil {
 		return UserID{}, err
 	}
+
 	return UserID(id), nil
 }
 
@@ -159,17 +171,24 @@ func parseCursor(value, prefix string) (uuid.UUID, error) {
 	if len(value) > cursorMaxLength || !strings.HasPrefix(value, prefix) {
 		return uuid.Nil, ErrInvalidCursor
 	}
+
 	encoded := strings.TrimPrefix(value, prefix)
+
 	if len(encoded) != base64.RawURLEncoding.EncodedLen(16) {
 		return uuid.Nil, ErrInvalidCursor
 	}
+
 	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+
 	if err != nil || len(raw) != 16 || base64.RawURLEncoding.EncodeToString(raw) != encoded {
 		return uuid.Nil, ErrInvalidCursor
 	}
+
 	id, err := uuid.FromBytes(raw)
+
 	if err != nil || id == uuid.Nil {
 		return uuid.Nil, ErrInvalidCursor
 	}
+
 	return id, nil
 }

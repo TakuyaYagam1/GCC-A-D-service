@@ -20,9 +20,11 @@ type App struct {
 
 func NewPool(cfg config.Config) (*pgxpool.Pool, error) {
 	pool, err := pgxpool.New(context.Background(), cfg.PostgresDSN)
+
 	if err != nil {
 		return nil, fmt.Errorf("configure PostgreSQL pool: %w", err)
 	}
+
 	return pool, nil
 }
 
@@ -35,10 +37,12 @@ func NewApp(
 	if pool == nil {
 		return nil, errors.New("PostgreSQL pool is required")
 	}
+
 	if handler == nil || initialize == nil {
 		pool.Close()
 		return nil, errors.New("HTTP handler and initializer are required")
 	}
+
 	return &App{
 		server: &http.Server{
 			Addr:              cfg.HTTPAddr,
@@ -58,12 +62,15 @@ func (a *App) Run(ctx context.Context) error {
 	defer a.pool.Close()
 
 	initializeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+
 	defer cancel()
+
 	if err := a.initialize(initializeCtx); err != nil {
 		return fmt.Errorf("initialize application: %w", err)
 	}
 
 	serveResult := make(chan error, 1)
+
 	go func() {
 		serveResult <- a.server.ListenAndServe()
 	}()
@@ -73,18 +80,23 @@ func (a *App) Run(ctx context.Context) error {
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
+
 		return fmt.Errorf("serve HTTP: %w", err)
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.shutdownTimeout)
+
 	defer cancel()
+
 	if err := a.server.Shutdown(shutdownCtx); err != nil {
 		_ = a.server.Close()
 		return fmt.Errorf("shut down HTTP server: %w", err)
 	}
+
 	if err := <-serveResult; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve HTTP during shutdown: %w", err)
 	}
+
 	return nil
 }

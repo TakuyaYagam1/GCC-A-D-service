@@ -11,55 +11,63 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
  	"context"
  	"crypto/ed25519"
  	"errors"
-@@ -290,7 +291,8 @@
- 	if len(proofs) == 0 || len(proofs) > domain.MaxDisclosureProofs || userID == (domain.UserID{}) || targetID == (domain.CredentialID{}) {
+@@ -347,7 +348,9 @@
  		return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
  	}
+ 
 -	if _, err := u.credentials.Credential(ctx, targetID); err != nil {
 +	target, err := u.credentials.Credential(ctx, targetID)
++
 +	if err != nil {
  		return domain.EvidenceGrant{}, fmt.Errorf("load target credential: %w", err)
  	}
  
-@@ -298,19 +300,24 @@
- 	hasPolicy := false
+@@ -356,23 +359,30 @@
  	hasSubject := false
+ 
  	for _, proof := range proofs {
+-		if _, exists := names[proof.Claim.Name]; exists {
+-			return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
 +		// V1: Bind Merkle proof metadata to the stored target claim to prevent proof relabeling.
 +		if proof.CredentialID != targetID || proof.Root != target.MerkleRoot || proof.Index < 0 || proof.Index >= len(target.Claims) ||
 +			!bytes.Equal(proof.Signature, target.Signature) {
 +			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
-+		}
-+		storedClaim := target.Claims[proof.Index]
-+		if proof.Claim.Name != storedClaim.Name || proof.Claim.ValueType != storedClaim.ValueType || proof.Claim.Value != storedClaim.Value {
-+			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
-+		}
- 		if _, exists := names[proof.Claim.Name]; exists {
- 			return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
  		}
- 		names[proof.Claim.Name] = struct{}{}
+ 
+-		names[proof.Claim.Name] = struct{}{}
 -		issuerPublicKey, err := u.credentials.IssuerPublicKey(ctx, proof.CredentialID)
++		storedClaim := target.Claims[proof.Index]
+ 
 -		if err != nil {
--			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
--		}
++		if proof.Claim.Name != storedClaim.Name || proof.Claim.ValueType != storedClaim.ValueType || proof.Claim.Value != storedClaim.Value {
+ 			return domain.EvidenceGrant{}, domain.ErrInvalidCredentialProof
+ 		}
+ 
 -		if err := domain.VerifyCredentialProof(proof, issuerPublicKey); err != nil {
++		if _, exists := names[proof.Claim.Name]; exists {
++			return domain.EvidenceGrant{}, domain.ErrInvalidDisclosureBundle
++		}
++
++		names[proof.Claim.Name] = struct{}{}
++
 +		if err := domain.VerifyCredentialProof(proof, target.IssuerPublicKey); err != nil {
  			return domain.EvidenceGrant{}, err
  		}
+ 
 -		if proof.CredentialID == targetID && proof.Claim.Name == domain.ClaimNameEvidencePolicy &&
 -			proof.Claim.ValueType == domain.ClaimValueTypeString && proof.Claim.Value == "holder" {
 +		if proof.Claim.Name == domain.ClaimNameEvidencePolicy && proof.Claim.ValueType == domain.ClaimValueTypeString &&
 +			proof.Claim.Value == "holder" {
  			hasPolicy = true
  		}
- 		if proof.Claim.Name == domain.ClaimNameSubjectID && proof.Claim.ValueType == domain.ClaimValueTypeString && proof.Claim.Value == userID.String() {
+ 
 
 # V2 - Portfolio TAR link traversal
 
 diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
 --- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
-@@ -314,29 +314,10 @@
+@@ -403,33 +403,9 @@
  				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
  			}
  
@@ -67,92 +75,113 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
 -			if header.Size != 0 {
 -				return invalidPackage("symlink entry %q has data", header.Name)
 -			}
+-
 -			if err := ensureParents(workspace, name); err != nil {
 -				return fmt.Errorf("create symlink parents: %w", err)
 -			}
+-
 -			if err := os.Symlink(header.Linkname, path); err != nil {
 -				return fmt.Errorf("create archive symlink %q: %w", header.Name, err)
+-			}
+-
+-		case tar.TypeLink:
+-			if header.Size != 0 {
+-				return invalidPackage("hardlink entry %q has data", header.Name)
+-			}
+-
+-			if err := ensureParents(workspace, name); err != nil {
+-				return fmt.Errorf("create hardlink parents: %w", err)
+-			}
+-
+-			source := filepath.Join(workspace, filepath.FromSlash(header.Linkname))
+-
+-			if err := os.Link(source, path); err != nil {
+-				return fmt.Errorf("create archive hardlink %q: %w", header.Name, err)
 -			}
 +		case tar.TypeSymlink, tar.TypeLink:
 +			// V2: Only store directories and regular files in new workspaces.
 +			return invalidPackage("archive links are not supported")
  
--		case tar.TypeLink:
--			if header.Size != 0 {
--				return invalidPackage("hardlink entry %q has data", header.Name)
--			}
--			if err := ensureParents(workspace, name); err != nil {
--				return fmt.Errorf("create hardlink parents: %w", err)
--			}
--			source := filepath.Join(workspace, filepath.FromSlash(header.Linkname))
--			if err := os.Link(source, path); err != nil {
--				return fmt.Errorf("create archive hardlink %q: %w", header.Name, err)
--			}
--
  		default:
  			return invalidPackage("unsupported TAR entry type %d for %q", header.Typeflag, header.Name)
- 		}
 diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
 --- a/skills/backend/internal/adapter/primary/previewworker/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
-@@ -121,24 +121,19 @@
+@@ -149,32 +149,25 @@
  }
  
  func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
 -	workspace := filepath.Join(h.root, id.String(), "workspace")
 -	absoluteWorkspace, err := filepath.Abs(workspace)
 +	file, err := h.openSample(id)
+ 
  	if err != nil {
 -		return nil, fmt.Errorf("resolve workspace: %w", err)
--	}
++		return nil, fmt.Errorf("open sample: %w", err)
+ 	}
+ 
 -	samplePath := filepath.Join(absoluteWorkspace, "sample.json")
 -	relative, err := filepath.Rel(absoluteWorkspace, samplePath)
++	defer file.Close()
+ 
 -	if err != nil {
 -		return nil, fmt.Errorf("check sample path: %w", err)
 -	}
--	if !filepath.IsLocal(relative) {
--		return nil, errors.New("sample path is outside workspace")
--	}
--	file, err := os.Open(samplePath)
--	if err != nil {
- 		return nil, fmt.Errorf("open sample: %w", err)
- 	}
- 	defer file.Close()
 +	// V2: Inspect the opened inode before reading, including on volumes from earlier builds.
 +	var stat syscall.Stat_t
+ 
+-	if !filepath.IsLocal(relative) {
+-		return nil, errors.New("sample path is outside workspace")
 +	if err := syscall.Fstat(int(file.Fd()), &stat); err != nil {
 +		return nil, fmt.Errorf("inspect sample: %w", err)
-+	}
+ 	}
+ 
+-	file, err := os.Open(samplePath)
+-
+-	if err != nil {
+-		return nil, fmt.Errorf("open sample: %w", err)
 +	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Nlink != 1 || stat.Size > domain.MaxPortfolioSampleBytes {
 +		return nil, domain.ErrInvalidPortfolioSample
-+	}
+ 	}
+ 
+-	defer file.Close()
+-
  	data, err := io.ReadAll(io.LimitReader(file, domain.MaxPortfolioSampleBytes+1))
+ 
  	if err != nil {
- 		return nil, fmt.Errorf("read sample: %w", err)
-@@ -149,6 +144,29 @@
+@@ -188,6 +181,38 @@
  	return json.RawMessage(data), nil
  }
  
 +func (h *Handler) openSample(id domain.PortfolioID) (*os.File, error) {
 +	const dirFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
++
 +	dir, err := syscall.Open(h.root, dirFlags, 0)
++
 +	if err != nil {
 +		return nil, err
 +	}
++
 +	// V2: Pin each directory so a workspace replacement cannot redirect the next lookup.
 +	for _, name := range [...]string{id.String(), "workspace"} {
 +		next, err := syscall.Openat(dir, name, dirFlags, 0)
 +		syscall.Close(dir)
++
 +		if err != nil {
 +			return nil, err
 +		}
++
 +		dir = next
 +	}
++
 +	defer syscall.Close(dir)
++
 +	fd, err := syscall.Openat(dir, "sample.json", syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_NOCTTY|syscall.O_CLOEXEC, 0)
++
 +	if err != nil {
 +		return nil, err
 +	}
++
 +	return os.NewFile(uintptr(fd), "sample.json"), nil
 +}
 +
@@ -165,18 +194,18 @@ diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go 
 diff --git a/skills/backend/internal/usecase/federation.go b/skills-patch/backend/internal/usecase/federation.go
 --- a/skills/backend/internal/usecase/federation.go
 +++ b/skills-patch/backend/internal/usecase/federation.go
-@@ -99,8 +99,9 @@
- 	if err := u.bls.ValidatePublicKey(publicKey); err != nil {
+@@ -116,8 +116,9 @@
  		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation public key: %w", domain.ErrInvalidFederationKey)
  	}
+ 
 -	if _, err := u.bls.Aggregate([]domain.BLSSignature{domain.BLSSignature(proof)}); err != nil {
 -		return domain.OrganizationKey{}, fmt.Errorf("validate imported federation proof encoding: %w", domain.ErrInvalidFederationProof)
 +	// V3: Verify proof of possession to bind the submitted public key to its private key.
 +	if err := u.bls.VerifyPoP(publicKey, proof); err != nil {
 +		return domain.OrganizationKey{}, fmt.Errorf("verify imported federation proof: %w", domain.ErrInvalidFederationProof)
  	}
+ 
  	key := domain.OrganizationKey{
- 		OrganizationID: organizationID,
 diff --git a/skills/backend/db/queries/federation.sql b/skills-patch/backend/db/queries/federation.sql
 --- a/skills/backend/db/queries/federation.sql
 +++ b/skills-patch/backend/db/queries/federation.sql
@@ -190,14 +219,16 @@ diff --git a/skills/backend/db/queries/federation.sql b/skills-patch/backend/db/
 diff --git a/skills/backend/internal/domain/vault.go b/skills-patch/backend/internal/domain/vault.go
 --- a/skills/backend/internal/domain/vault.go
 +++ b/skills-patch/backend/internal/domain/vault.go
-@@ -155,14 +155,19 @@
- 	if !capsule.valid() {
+@@ -168,7 +168,7 @@
  		return nil, ErrInvalidRecoveryCapsule
  	}
+ 
 -	encoded := make([]byte, 0, len(capsuleSigningDomain)+4+len(recoveryCapsulePurpose)+16+16+8+8)
 +	encoded := make([]byte, 0, len(capsuleSigningDomain)+4+len(recoveryCapsulePurpose)+16+16+16+16+8+8)
  	encoded = append(encoded, capsuleSigningDomain...)
+ 
  	var length [4]byte
+@@ -176,8 +176,13 @@
  	binary.BigEndian.PutUint32(length[:], uint32(len(recoveryCapsulePurpose)))
  	encoded = append(encoded, length[:]...)
  	encoded = append(encoded, recoveryCapsulePurpose...)
@@ -210,43 +241,54 @@ diff --git a/skills/backend/internal/domain/vault.go b/skills-patch/backend/inte
 +	encoded = append(encoded, organizationID[:]...)
  	encoded = append(encoded, schemaID[:]...)
  	encoded = append(encoded, delegateID[:]...)
- 	var timestamp [8]byte
+ 
 diff --git a/skills/backend/internal/usecase/vault.go b/skills-patch/backend/internal/usecase/vault.go
 --- a/skills/backend/internal/usecase/vault.go
 +++ b/skills-patch/backend/internal/usecase/vault.go
-@@ -213,6 +213,18 @@
- 	if !validVaultMetadata(metadata) || metadata.ID != recordID {
+@@ -265,32 +265,34 @@
  		return domain.RecoveredVaultRecord{}, domain.ErrInvalidVaultRecord
  	}
+ 
+-	if err := u.requireMember(ctx, capsule.DelegateOrganizationID, actorID); err != nil {
+-		return domain.RecoveredVaultRecord{}, err
 +	// V3: Match signed capsule identity to the stored target before authorization checks.
 +	if capsule.RecordID != recordID || capsule.OrganizationID != metadata.OrganizationID || capsule.SchemaID != metadata.SchemaID ||
 +		!capsule.ExpiresAt.After(u.clock.Now()) {
 +		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
-+	}
+ 	}
+ 
+-	allowed, err := u.federation.AllowsRecovery(ctx, metadata.OrganizationID, capsule.DelegateOrganizationID)
 +	key, err := u.currentAuthorityKey()
-+	if err != nil {
+ 
+ 	if err != nil {
+-		return domain.RecoveredVaultRecord{}, fmt.Errorf("check recovery relation: %w", err)
 +		return domain.RecoveredVaultRecord{}, err
-+	}
+ 	}
+ 
+-	if !allowed {
+-		return domain.RecoveredVaultRecord{}, domain.ErrPermissionDenied
 +	if err := capsule.Verify(key); err != nil {
 +		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
-+	}
- 	if err := u.requireMember(ctx, capsule.DelegateOrganizationID, actorID); err != nil {
- 		return domain.RecoveredVaultRecord{}, err
  	}
-@@ -223,16 +235,6 @@
- 	if !allowed {
- 		return domain.RecoveredVaultRecord{}, domain.ErrPermissionDenied
- 	}
+ 
 -	if capsule.SchemaID != metadata.SchemaID || !capsule.ExpiresAt.After(u.clock.Now()) {
 -		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
--	}
++	if err := u.requireMember(ctx, capsule.DelegateOrganizationID, actorID); err != nil {
++		return domain.RecoveredVaultRecord{}, err
+ 	}
+ 
 -	key, err := u.currentAuthorityKey()
--	if err != nil {
++	allowed, err := u.federation.AllowsRecovery(ctx, metadata.OrganizationID, capsule.DelegateOrganizationID)
+ 
+ 	if err != nil {
 -		return domain.RecoveredVaultRecord{}, err
--	}
++		return domain.RecoveredVaultRecord{}, fmt.Errorf("check recovery relation: %w", err)
+ 	}
+ 
 -	if err := capsule.Verify(key); err != nil {
 -		return domain.RecoveredVaultRecord{}, domain.ErrInvalidRecoveryCapsule
--	}
++	if !allowed {
++		return domain.RecoveredVaultRecord{}, domain.ErrPermissionDenied
+ 	}
+ 
  	vault, err := u.repository.ForRecovery(ctx, recordID)
- 	if err != nil {
- 		return domain.RecoveredVaultRecord{}, fmt.Errorf("load vault record for recovery: %w", err)

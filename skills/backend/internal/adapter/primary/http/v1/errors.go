@@ -34,9 +34,11 @@ func errorHandler(
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
+
 	if requestID := requestIDFromContext(ctx); requestID != "" {
 		writer.Header().Set(requestIDHeader, requestID)
 	}
+
 	writer.WriteHeader(status)
 	_ = json.NewEncoder(writer).Encode(&response)
 }
@@ -116,6 +118,7 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		var bodyTooLarge *http.MaxBytesError
 		var requestDecodeError *ogenerrors.DecodeRequestError
 		var paramsDecodeError *ogenerrors.DecodeParamsError
+
 		switch {
 		case errors.As(err, &bodyTooLarge):
 			status = http.StatusRequestEntityTooLarge

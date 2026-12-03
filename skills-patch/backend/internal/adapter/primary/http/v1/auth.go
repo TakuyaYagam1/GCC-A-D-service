@@ -19,13 +19,17 @@ func (h *Handler) GetHealth(context.Context) (*api.HealthResponse, error) {
 
 func (h *Handler) GetCurrentUser(ctx context.Context) (*api.User, error) {
 	principal, err := middleware.CurrentPrincipal(ctx)
+
 	if err != nil {
 		return nil, err
 	}
+
 	user, err := h.auth.User(ctx, principal.UserID)
+
 	if err != nil {
 		return nil, err
 	}
+
 	response := apiUser(user)
 	return &response, nil
 }
@@ -34,51 +38,65 @@ func (h *Handler) ResolveUser(ctx context.Context, params api.ResolveUserParams)
 	if _, err := currentUserID(ctx); err != nil {
 		return nil, err
 	}
+
 	user, err := h.auth.ResolveUser(ctx, params.Username)
+
 	if err != nil {
 		return nil, err
 	}
+
 	response := apiUser(user)
 	return &response, nil
 }
 
 func (h *Handler) RegisterUser(ctx context.Context, request *api.RegisterUserRequest) (*api.User, error) {
 	user, err := h.auth.Register(ctx, request.Username, request.Password)
+
 	if err != nil {
 		return nil, err
 	}
+
 	response := apiUser(user)
 	return &response, nil
 }
 
 func (h *Handler) LoginUser(ctx context.Context, request *api.LoginRequest) (*api.SessionResponseHeaders, error) {
 	session, err := h.auth.Login(ctx, request.Username, request.Password)
+
 	if err != nil {
 		return nil, err
 	}
+
 	return h.sessionResponse(session), nil
 }
 
 func (h *Handler) RefreshSession(ctx context.Context) (*api.SessionResponseHeaders, error) {
 	token, err := middleware.CurrentRefreshToken(ctx)
+
 	if err != nil {
 		return nil, err
 	}
+
 	session, err := h.auth.Refresh(ctx, token)
+
 	if err != nil {
 		return nil, err
 	}
+
 	return h.sessionResponse(session), nil
 }
 
 func (h *Handler) LogoutUser(ctx context.Context) (*api.LogoutUserNoContent, error) {
 	token, err := middleware.CurrentRefreshToken(ctx)
+
 	if err != nil {
 		return nil, err
 	}
+
 	if err := h.auth.Logout(ctx, token); err != nil {
 		return nil, err
 	}
+
 	cookie := h.sessionCookie("", time.Unix(1, 0).UTC(), -1)
 	return &api.LogoutUserNoContent{
 		CacheControl: api.NewOptString("no-store"),

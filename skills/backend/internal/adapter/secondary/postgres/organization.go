@@ -30,27 +30,33 @@ func NewOrganizationStore(pool *pgxpool.Pool) *OrganizationStore {
 
 func (s *OrganizationStore) CreateWithOwner(ctx context.Context, ownerID domain.UserID, name domain.OrganizationName) (domain.Organization, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("begin organization creation: %w", err)
 	}
+
 	defer func() {
 		_ = transaction.Rollback(context.WithoutCancel(ctx))
 	}()
 
 	queries := s.queries.WithTx(transaction)
 	row, err := queries.CreateOrganization(ctx, string(name))
+
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("insert organization: %w", err)
 	}
+
 	if err := queries.CreateOwnerMembership(ctx, sqlc.CreateOwnerMembershipParams{
 		OrganizationID: row.ID,
 		UserID:         uuid.UUID(ownerID),
 	}); err != nil {
 		return domain.Organization{}, fmt.Errorf("insert organization owner membership: %w", err)
 	}
+
 	if err := transaction.Commit(ctx); err != nil {
 		return domain.Organization{}, fmt.Errorf("commit organization creation: %w", err)
 	}
+
 	return domain.Organization{
 		ID:        domain.OrgID(row.ID),
 		Name:      domain.OrganizationName(row.Name),
@@ -64,16 +70,21 @@ func (s *OrganizationStore) GetForUser(ctx context.Context, organizationID domai
 		ID:     uuid.UUID(organizationID),
 		UserID: uuid.UUID(userID),
 	})
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Organization{}, domain.ErrMembershipNotFound
 	}
+
 	if err != nil {
 		return domain.Organization{}, fmt.Errorf("select organization for member: %w", err)
 	}
+
 	role, err := domain.ParseOrgRole(row.Role)
+
 	if err != nil {
 		return domain.Organization{}, err
 	}
+
 	return domain.Organization{
 		ID:        domain.OrgID(row.ID),
 		Name:      domain.OrganizationName(row.Name),
@@ -91,14 +102,17 @@ func (s *OrganizationStore) ListForUser(
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
 	}
+
 	if after == nil {
 		rows, err := s.queries.ListOrganizationsForUser(ctx, sqlc.ListOrganizationsForUserParams{
 			UserID: uuid.UUID(userID),
 			Limit:  int32(limit + 1),
 		})
+
 		if err != nil {
 			return nil, false, fmt.Errorf("list organizations for member: %w", err)
 		}
+
 		return organizationPage(rows, limit)
 	}
 
@@ -107,18 +121,24 @@ func (s *OrganizationStore) ListForUser(
 		ID:     uuid.UUID(*after),
 		Limit:  int32(limit + 1),
 	})
+
 	if err != nil {
 		return nil, false, fmt.Errorf("list organizations after cursor: %w", err)
 	}
+
 	count := min(len(rows), limit)
 	organizations := make([]domain.Organization, 0, count)
+
 	for _, row := range rows[:count] {
 		organization, err := organizationFromFields(row.ID, row.Name, row.Role, row.CreatedAt)
+
 		if err != nil {
 			return nil, false, err
 		}
+
 		organizations = append(organizations, organization)
 	}
+
 	return organizations, len(rows) > limit, nil
 }
 
@@ -131,15 +151,19 @@ func (s *OrganizationStore) Search(
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
 	}
+
 	items := make([]domain.OrganizationDirectoryEntry, 0, limit+1)
+
 	if after == nil {
 		rows, err := s.queries.SearchOrganizations(ctx, sqlc.SearchOrganizationsParams{
 			Query:    string(query),
 			PageSize: int32(limit + 1),
 		})
+
 		if err != nil {
 			return nil, false, fmt.Errorf("search organizations: %w", err)
 		}
+
 		for _, row := range rows {
 			items = append(items, domain.OrganizationDirectoryEntry{
 				ID:   domain.OrgID(row.ID),
@@ -152,9 +176,11 @@ func (s *OrganizationStore) Search(
 			AfterID:  uuid.UUID(*after),
 			PageSize: int32(limit + 1),
 		})
+
 		if err != nil {
 			return nil, false, fmt.Errorf("search organizations after cursor: %w", err)
 		}
+
 		for _, row := range rows {
 			items = append(items, domain.OrganizationDirectoryEntry{
 				ID:   domain.OrgID(row.ID),
@@ -162,10 +188,13 @@ func (s *OrganizationStore) Search(
 			})
 		}
 	}
+
 	hasMore := len(items) > limit
+
 	if hasMore {
 		items = items[:limit]
 	}
+
 	return items, hasMore, nil
 }
 
@@ -174,12 +203,15 @@ func (s *OrganizationStore) RoleFor(ctx context.Context, organizationID domain.O
 		OrganizationID: uuid.UUID(organizationID),
 		UserID:         uuid.UUID(userID),
 	})
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", domain.ErrMembershipNotFound
 	}
+
 	if err != nil {
 		return "", fmt.Errorf("select organization membership role: %w", err)
 	}
+
 	return domain.ParseOrgRole(role)
 }
 
@@ -192,20 +224,26 @@ func (s *OrganizationStore) ListMembers(
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
 	}
+
 	members := make([]domain.Member, 0, limit+1)
+
 	if after == nil {
 		rows, err := s.queries.ListOrganizationMembers(ctx, sqlc.ListOrganizationMembersParams{
 			OrganizationID: uuid.UUID(organizationID),
 			Limit:          int32(limit + 1),
 		})
+
 		if err != nil {
 			return nil, false, fmt.Errorf("list organization members: %w", err)
 		}
+
 		for _, row := range rows {
 			member, err := memberFromRow(row.UserID, row.Username, row.Role, row.JoinedAt)
+
 			if err != nil {
 				return nil, false, err
 			}
+
 			members = append(members, member)
 		}
 	} else {
@@ -214,20 +252,26 @@ func (s *OrganizationStore) ListMembers(
 			UserID:         uuid.UUID(*after),
 			Limit:          int32(limit + 1),
 		})
+
 		if err != nil {
 			return nil, false, fmt.Errorf("list organization members after cursor: %w", err)
 		}
+
 		for _, row := range rows {
 			member, err := memberFromRow(row.UserID, row.Username, row.Role, row.JoinedAt)
+
 			if err != nil {
 				return nil, false, err
 			}
+
 			members = append(members, member)
 		}
 	}
+
 	if len(members) <= limit {
 		return members, false, nil
 	}
+
 	return members[:limit], true, nil
 }
 
@@ -236,12 +280,15 @@ func (s *OrganizationStore) GetMember(ctx context.Context, organizationID domain
 		OrganizationID: uuid.UUID(organizationID),
 		UserID:         uuid.UUID(userID),
 	})
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Member{}, domain.ErrMembershipNotFound
 	}
+
 	if err != nil {
 		return domain.Member{}, fmt.Errorf("select organization member: %w", err)
 	}
+
 	return memberFromRow(row.UserID, row.Username, row.Role, row.JoinedAt)
 }
 
@@ -256,19 +303,25 @@ func (s *OrganizationStore) SetRole(
 		UserID:         uuid.UUID(userID),
 		Role:           string(role),
 	})
+
 	if err != nil {
 		return fmt.Errorf("update organization member role: %w", err)
 	}
+
 	if updated == 1 {
 		return nil
 	}
+
 	currentRole, err := s.RoleFor(ctx, organizationID, userID)
+
 	if err != nil {
 		return err
 	}
+
 	if currentRole == domain.OrgRoleOwner {
 		return domain.ErrOwnerRoleProtected
 	}
+
 	return domain.ErrMembershipNotFound
 }
 
@@ -294,13 +347,17 @@ func (s *OrganizationStore) Create(
 			Valid: true,
 		},
 	})
+
 	if err != nil {
 		var postgresError *pgconn.PgError
+
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" && postgresError.ConstraintName == "organization_invitations_token_hash_key" {
 			return domain.InvitationID{}, domain.ErrInvitationConflict
 		}
+
 		return domain.InvitationID{}, fmt.Errorf("insert organization invitation: %w", err)
 	}
+
 	return domain.InvitationID(id), nil
 }
 
@@ -311,30 +368,38 @@ func (s *OrganizationStore) Consume(
 	now time.Time,
 ) (domain.OrgID, domain.OrgRole, error) {
 	transaction, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+
 	if err != nil {
 		return domain.OrgID{}, "", fmt.Errorf("begin invitation consumption: %w", err)
 	}
+
 	defer func() {
 		_ = transaction.Rollback(context.WithoutCancel(ctx))
 	}()
 
 	queries := s.queries.WithTx(transaction)
 	invitation, err := queries.GetOrganizationInvitationForUpdate(ctx, tokenHash[:])
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.OrgID{}, "", domain.ErrInvitationNotFound
 	}
+
 	if err != nil {
 		return domain.OrgID{}, "", fmt.Errorf("lock organization invitation: %w", err)
 	}
+
 	if invitation.ConsumedAt.Valid {
 		return domain.OrgID{}, "", domain.ErrInvitationUsed
 	}
+
 	if !invitation.ExpiresAt.Valid {
 		return domain.OrgID{}, "", errors.New("organization invitation has no expiry")
 	}
+
 	if !invitation.ExpiresAt.Time.After(now) {
 		return domain.OrgID{}, "", domain.ErrInvitationExpired
 	}
+
 	consumedAt := pgtype.Timestamptz{
 		Time:  now,
 		Valid: true,
@@ -347,43 +412,56 @@ func (s *OrganizationStore) Consume(
 			Valid: true,
 		},
 	})
+
 	if err != nil {
 		return domain.OrgID{}, "", fmt.Errorf("mark organization invitation consumed: %w", err)
 	}
+
 	if updated != 1 {
 		return domain.OrgID{}, "", domain.ErrInvitationUsed
 	}
+
 	role, err := domain.ParseAssignableOrgRole(invitation.Role)
+
 	if err != nil {
 		return domain.OrgID{}, "", err
 	}
+
 	if err := queries.InsertInvitationMembership(ctx, sqlc.InsertInvitationMembershipParams{
 		OrganizationID: invitation.OrganizationID,
 		UserID:         uuid.UUID(userID),
 		Role:           string(role),
 	}); err != nil {
 		var postgresError *pgconn.PgError
+
 		if errors.As(err, &postgresError) && postgresError.Code == "23505" && postgresError.ConstraintName == "organization_memberships_pkey" {
 			return domain.OrgID{}, "", domain.ErrMembershipConflict
 		}
+
 		return domain.OrgID{}, "", fmt.Errorf("insert invited organization membership: %w", err)
 	}
+
 	if err := transaction.Commit(ctx); err != nil {
 		return domain.OrgID{}, "", fmt.Errorf("commit invitation consumption: %w", err)
 	}
+
 	return domain.OrgID(invitation.OrganizationID), role, nil
 }
 
 func organizationPage(rows []sqlc.ListOrganizationsForUserRow, limit int) ([]domain.Organization, bool, error) {
 	count := min(len(rows), limit)
 	organizations := make([]domain.Organization, 0, count)
+
 	for _, row := range rows[:count] {
 		organization, err := organizationFromFields(row.ID, row.Name, row.Role, row.CreatedAt)
+
 		if err != nil {
 			return nil, false, err
 		}
+
 		organizations = append(organizations, organization)
 	}
+
 	return organizations, len(rows) > limit, nil
 }
 
@@ -393,9 +471,11 @@ func organizationFromFields(
 	createdAt pgtype.Timestamptz,
 ) (domain.Organization, error) {
 	parsedRole, err := domain.ParseOrgRole(role)
+
 	if err != nil {
 		return domain.Organization{}, err
 	}
+
 	return domain.Organization{
 		ID:        domain.OrgID(id),
 		Name:      domain.OrganizationName(name),
@@ -410,9 +490,11 @@ func memberFromRow(
 	joinedAt pgtype.Timestamptz,
 ) (domain.Member, error) {
 	parsedRole, err := domain.ParseOrgRole(role)
+
 	if err != nil {
 		return domain.Member{}, err
 	}
+
 	return domain.Member{
 		UserID:   domain.UserID(userID),
 		Username: domain.Username(username),
@@ -425,8 +507,10 @@ func validateRepositoryPageLimit(limit int) error {
 	if limit < 1 || limit > 100 {
 		return domain.ErrInvalidPageLimit
 	}
+
 	return nil
 }
 
 var _ outbound.OrganizationRepository = (*OrganizationStore)(nil)
+
 var _ outbound.InvitationStore = (*OrganizationStore)(nil)

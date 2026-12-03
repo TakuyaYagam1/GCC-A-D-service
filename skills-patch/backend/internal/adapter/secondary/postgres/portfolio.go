@@ -29,20 +29,25 @@ func (s *PortfolioStore) Create(ctx context.Context, ownerID domain.UserID, name
 		OwnerUserID: uuid.UUID(ownerID),
 		Name:        string(name),
 	})
+
 	if err != nil {
 		return domain.Portfolio{}, fmt.Errorf("insert portfolio: %w", err)
 	}
+
 	return portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time), nil
 }
 
 func (s *PortfolioStore) ByID(ctx context.Context, id domain.PortfolioID) (domain.Portfolio, error) {
 	row, err := s.queries.GetPortfolioByID(ctx, uuid.UUID(id))
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Portfolio{}, domain.ErrPortfolioNotFound
 	}
+
 	if err != nil {
 		return domain.Portfolio{}, fmt.Errorf("select portfolio by ID: %w", err)
 	}
+
 	return portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time), nil
 }
 
@@ -55,8 +60,10 @@ func (s *PortfolioStore) ListOwned(
 	if err := validateRepositoryPageLimit(limit); err != nil {
 		return nil, false, err
 	}
+
 	var rows []sqlc.Portfolio
 	var err error
+
 	if after == nil {
 		rows, err = s.queries.ListOwnedPortfolios(ctx, sqlc.ListOwnedPortfoliosParams{
 			OwnerUserID: uuid.UUID(ownerID),
@@ -69,14 +76,18 @@ func (s *PortfolioStore) ListOwned(
 			Limit:       int32(limit + 1),
 		})
 	}
+
 	if err != nil {
 		return nil, false, fmt.Errorf("list owned portfolios: %w", err)
 	}
+
 	count := min(len(rows), limit)
 	items := make([]domain.Portfolio, 0, count)
+
 	for _, row := range rows[:count] {
 		items = append(items, portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time))
 	}
+
 	return items, len(rows) > limit, nil
 }
 

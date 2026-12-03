@@ -39,9 +39,11 @@ func (id PortfolioID) String() string {
 
 func ParsePortfolioID(value string) (PortfolioID, error) {
 	id, err := uuid.Parse(value)
+
 	if err != nil {
 		return PortfolioID{}, err
 	}
+
 	return PortfolioID(id), nil
 }
 
@@ -52,9 +54,11 @@ func EncodePortfolioCursor(id PortfolioID) string {
 
 func ParsePortfolioCursor(value string) (PortfolioID, error) {
 	id, err := parseCursor(value, portfolioCursorPrefix)
+
 	if err != nil {
 		return PortfolioID{}, err
 	}
+
 	return PortfolioID(id), nil
 }
 
@@ -62,14 +66,17 @@ type PortfolioName string
 
 func NormalizePortfolioName(value string) (PortfolioName, error) {
 	value = strings.TrimSpace(value)
+
 	if value == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > portfolioNameMaxRunes {
 		return "", ErrInvalidPortfolioName
 	}
+
 	for _, character := range value {
 		if unicode.IsControl(character) {
 			return "", ErrInvalidPortfolioName
 		}
 	}
+
 	return PortfolioName(value), nil
 }
 
@@ -79,6 +86,7 @@ func ParseHolderMessage(value string) (HolderMessage, error) {
 	if !utf8.ValidString(value) || utf8.RuneCountInString(value) > holderMessageMaxRunes {
 		return "", ErrInvalidHolderMessage
 	}
+
 	return HolderMessage(value), nil
 }
 
@@ -86,6 +94,7 @@ func ValidPortfolioSample(data []byte) bool {
 	if len(data) > MaxPortfolioSampleBytes {
 		return false
 	}
+
 	data = bytes.TrimLeft(data, " \t\r\n")
 	return len(data) > 0 && data[0] == '{' && utf8.Valid(data) && json.Valid(data)
 }

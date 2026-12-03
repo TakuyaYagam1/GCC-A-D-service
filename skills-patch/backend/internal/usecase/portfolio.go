@@ -28,28 +28,37 @@ func (u *Portfolio) CreatePortfolio(
 	name, message string,
 ) (domain.Portfolio, error) {
 	portfolioName, err := domain.NormalizePortfolioName(name)
+
 	if err != nil {
 		return domain.Portfolio{}, err
 	}
+
 	holderMessage, err := domain.ParseHolderMessage(message)
+
 	if err != nil {
 		return domain.Portfolio{}, err
 	}
+
 	portfolio, err := u.repository.Create(ctx, ownerID, portfolioName)
+
 	if err != nil {
 		return domain.Portfolio{}, fmt.Errorf("create portfolio metadata: %w", err)
 	}
+
 	if err := u.files.CreatePrivateRecommendation(ctx, portfolio.ID, holderMessage); err != nil {
 		return domain.Portfolio{}, fmt.Errorf("write portfolio private recommendation: %w", err)
 	}
+
 	return portfolio, nil
 }
 
 func (u *Portfolio) GetPortfolio(ctx context.Context, portfolioID domain.PortfolioID) (domain.Portfolio, error) {
 	portfolio, err := u.repository.ByID(ctx, portfolioID)
+
 	if err != nil {
 		return domain.Portfolio{}, fmt.Errorf("get portfolio metadata: %w", err)
 	}
+
 	return portfolio, nil
 }
 
@@ -62,24 +71,33 @@ func (u *Portfolio) ListPortfolios(
 	if err := validatePageLimit(limit); err != nil {
 		return nil, "", err
 	}
+
 	var after *domain.PortfolioID
+
 	if cursor != "" {
 		id, err := domain.ParsePortfolioCursor(cursor)
+
 		if err != nil {
 			return nil, "", err
 		}
+
 		after = &id
 	}
+
 	items, hasMore, err := u.repository.ListOwned(ctx, ownerID, after, limit)
+
 	if err != nil {
 		return nil, "", fmt.Errorf("list owned portfolios: %w", err)
 	}
+
 	if !hasMore {
 		return items, "", nil
 	}
+
 	if len(items) == 0 {
 		return nil, "", fmt.Errorf("portfolio repository returned an empty continuation page")
 	}
+
 	return items, domain.EncodePortfolioCursor(items[len(items)-1].ID), nil
 }
 
@@ -87,10 +105,13 @@ func (u *Portfolio) ReadPortfolioPrivate(ctx context.Context, userID domain.User
 	if err := u.requireOwner(ctx, userID, portfolioID); err != nil {
 		return "", err
 	}
+
 	message, err := u.files.ReadPrivateRecommendation(ctx, portfolioID)
+
 	if err != nil {
 		return "", fmt.Errorf("read portfolio private recommendation: %w", err)
 	}
+
 	return message, nil
 }
 
@@ -103,9 +124,11 @@ func (u *Portfolio) ImportPortfolioPackage(
 	if err := u.requireOwner(ctx, userID, portfolioID); err != nil {
 		return err
 	}
+
 	if err := u.files.ImportPackage(ctx, portfolioID, archive); err != nil {
 		return fmt.Errorf("import portfolio package: %w", err)
 	}
+
 	return nil
 }
 
@@ -113,20 +136,26 @@ func (u *Portfolio) PreviewPortfolioPackage(ctx context.Context, userID domain.U
 	if err := u.requireOwner(ctx, userID, portfolioID); err != nil {
 		return nil, err
 	}
+
 	preview, err := u.files.Preview(ctx, portfolioID)
+
 	if err != nil {
 		return nil, fmt.Errorf("preview portfolio package: %w", err)
 	}
+
 	return preview, nil
 }
 
 func (u *Portfolio) requireOwner(ctx context.Context, userID domain.UserID, portfolioID domain.PortfolioID) error {
 	portfolio, err := u.repository.ByID(ctx, portfolioID)
+
 	if err != nil {
 		return fmt.Errorf("authorize portfolio owner: %w", err)
 	}
+
 	if portfolio.OwnerUserID != userID {
 		return domain.ErrPortfolioPermissionDenied
 	}
+
 	return nil
 }

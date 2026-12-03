@@ -25,6 +25,7 @@ const (
 	capsuleSigningDomain          = "skills:vault-capsule:v1\x00"
 	recoveryCapsulePurpose        = "recovery"
 )
+
 const vaultCursorPrefix = "vlt1."
 
 type VaultID uuid.UUID
@@ -84,17 +85,21 @@ func EncodeVaultCursor(id VaultID) string {
 
 func ParseVaultCursor(value string) (VaultID, error) {
 	id, err := parseCursor(value, vaultCursorPrefix)
+
 	if err != nil {
 		return VaultID{}, err
 	}
+
 	return VaultID(id), nil
 }
 
 func ParseVaultID(value string) (VaultID, error) {
 	id, err := uuid.Parse(value)
+
 	if err != nil || id == uuid.Nil {
 		return VaultID{}, ErrInvalidVaultRecord
 	}
+
 	return VaultID(id), nil
 }
 
@@ -102,6 +107,7 @@ func NewVault(organizationID OrgID, schemaID QualificationSchemaID, auditPhrase 
 	if uuid.UUID(organizationID) == uuid.Nil || uuid.UUID(schemaID) == uuid.Nil || !validVaultAuditPhrase(auditPhrase) {
 		return Vault{}, ErrInvalidVaultRecord
 	}
+
 	return Vault{
 		OrganizationID: organizationID,
 		SchemaID:       schemaID,
@@ -120,13 +126,17 @@ func (vault Vault) Metadata() VaultRecordMetadata {
 
 func NewCapsuleAuthorityKey(privateKey, publicKey []byte) (CapsuleAuthorityKey, error) {
 	var key CapsuleAuthorityKey
+
 	if len(privateKey) != ed25519.PrivateKeySize || len(publicKey) != ed25519.PublicKeySize {
 		return key, ErrInvalidCapsuleAuthorityKey
 	}
+
 	derivedPrivateKey := ed25519.NewKeyFromSeed(privateKey[:ed25519.SeedSize])
+
 	if !bytes.Equal(derivedPrivateKey, privateKey) || !bytes.Equal(derivedPrivateKey[ed25519.SeedSize:], publicKey) {
 		return key, ErrInvalidCapsuleAuthorityKey
 	}
+
 	copy(key.PrivateKey[:], privateKey)
 	copy(key.PublicKey[:], publicKey)
 	return key, nil
@@ -145,9 +155,11 @@ func NewRecoveryCapsule(
 		IssuedAt:               issuedAt,
 		ExpiresAt:              expiresAt,
 	}
+
 	if _, err := capsule.SigningBytes(); err != nil {
 		return RecoveryCapsule{}, err
 	}
+
 	return capsule, nil
 }
 
@@ -155,9 +167,12 @@ func (capsule RecoveryCapsule) SigningBytes() ([]byte, error) {
 	if !capsule.valid() {
 		return nil, ErrInvalidRecoveryCapsule
 	}
+
 	encoded := make([]byte, 0, len(capsuleSigningDomain)+4+len(recoveryCapsulePurpose)+16+16+16+16+8+8)
 	encoded = append(encoded, capsuleSigningDomain...)
+
 	var length [4]byte
+
 	binary.BigEndian.PutUint32(length[:], uint32(len(recoveryCapsulePurpose)))
 	encoded = append(encoded, length[:]...)
 	encoded = append(encoded, recoveryCapsulePurpose...)
@@ -170,7 +185,9 @@ func (capsule RecoveryCapsule) SigningBytes() ([]byte, error) {
 	encoded = append(encoded, organizationID[:]...)
 	encoded = append(encoded, schemaID[:]...)
 	encoded = append(encoded, delegateID[:]...)
+
 	var timestamp [8]byte
+
 	binary.BigEndian.PutUint64(timestamp[:], uint64(capsule.IssuedAt.Unix()))
 	encoded = append(encoded, timestamp[:]...)
 	binary.BigEndian.PutUint64(timestamp[:], uint64(capsule.ExpiresAt.Unix()))
@@ -180,13 +197,17 @@ func (capsule RecoveryCapsule) SigningBytes() ([]byte, error) {
 
 func (capsule RecoveryCapsule) Sign(key CapsuleAuthorityKey) (RecoveryCapsule, error) {
 	validatedKey, err := NewCapsuleAuthorityKey(key.PrivateKey[:], key.PublicKey[:])
+
 	if err != nil {
 		return RecoveryCapsule{}, err
 	}
+
 	message, err := capsule.SigningBytes()
+
 	if err != nil {
 		return RecoveryCapsule{}, err
 	}
+
 	signature := ed25519.Sign(validatedKey.PrivateKey[:], message)
 	copy(capsule.Signature[:], signature)
 	return capsule, nil
@@ -194,16 +215,21 @@ func (capsule RecoveryCapsule) Sign(key CapsuleAuthorityKey) (RecoveryCapsule, e
 
 func (capsule RecoveryCapsule) Verify(key CapsuleAuthorityKey) error {
 	validatedKey, err := NewCapsuleAuthorityKey(key.PrivateKey[:], key.PublicKey[:])
+
 	if err != nil {
 		return err
 	}
+
 	message, err := capsule.SigningBytes()
+
 	if err != nil {
 		return err
 	}
+
 	if !ed25519.Verify(validatedKey.PublicKey[:], message, capsule.Signature[:]) {
 		return ErrInvalidRecoveryCapsule
 	}
+
 	return nil
 }
 
@@ -215,6 +241,7 @@ func (capsule RecoveryCapsule) valid() bool {
 		!capsule.ExpiresAt.Equal(capsule.IssuedAt.Add(VaultRecoveryCapsuleLifetime)) {
 		return false
 	}
+
 	return true
 }
 
@@ -226,6 +253,7 @@ func validVaultAuditPhrase(value string) bool {
 	if !utf8.ValidString(value) {
 		return false
 	}
+
 	characters := utf8.RuneCountInString(value)
 	return characters >= 1 && characters <= VaultAuditPhraseMaxCharacters
 }
