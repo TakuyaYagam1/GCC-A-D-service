@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-backend_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+backend_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/skills-generate.XXXXXX")
 trap 'rm -rf -- "$work_dir"' EXIT HUP INT TERM
 

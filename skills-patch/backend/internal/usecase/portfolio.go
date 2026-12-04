@@ -39,17 +39,13 @@ func (u *Portfolio) CreatePortfolio(
 		return domain.Portfolio{}, err
 	}
 
-	portfolio, err := u.repository.Create(ctx, ownerID, portfolioName)
+	return u.repository.Create(ctx, ownerID, portfolioName, func(id domain.PortfolioID) error {
+		if err := u.files.CreatePrivateRecommendation(ctx, id, holderMessage); err != nil {
+			return fmt.Errorf("write portfolio private recommendation: %w", err)
+		}
 
-	if err != nil {
-		return domain.Portfolio{}, fmt.Errorf("create portfolio metadata: %w", err)
-	}
-
-	if err := u.files.CreatePrivateRecommendation(ctx, portfolio.ID, holderMessage); err != nil {
-		return domain.Portfolio{}, fmt.Errorf("write portfolio private recommendation: %w", err)
-	}
-
-	return portfolio, nil
+		return nil
+	})
 }
 
 func (u *Portfolio) GetPortfolio(ctx context.Context, portfolioID domain.PortfolioID) (domain.Portfolio, error) {

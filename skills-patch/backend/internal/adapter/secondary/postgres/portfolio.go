@@ -15,23 +15,52 @@ import (
 )
 
 type PortfolioStore struct {
+	pool    *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
 func NewPortfolioStore(pool *pgxpool.Pool) *PortfolioStore {
 	return &PortfolioStore{
+		pool:    pool,
 		queries: sqlc.New(pool),
 	}
 }
 
-func (s *PortfolioStore) Create(ctx context.Context, ownerID domain.UserID, name domain.PortfolioName) (domain.Portfolio, error) {
-	row, err := s.queries.CreatePortfolio(ctx, sqlc.CreatePortfolioParams{
+func (s *PortfolioStore) Create(
+	ctx context.Context,
+	ownerID domain.UserID,
+	name domain.PortfolioName,
+	initialize func(domain.PortfolioID) error,
+) (domain.Portfolio, error) {
+	transaction, err := s.pool.Begin(ctx)
+
+	if err != nil {
+		return domain.Portfolio{}, fmt.Errorf("begin portfolio creation: %w", err)
+	}
+
+	defer func() {
+		_ = transaction.Rollback(context.WithoutCancel(ctx))
+	}()
+
+	row, err := s.queries.WithTx(transaction).CreatePortfolio(ctx, sqlc.CreatePortfolioParams{
 		OwnerUserID: uuid.UUID(ownerID),
 		Name:        string(name),
 	})
 
 	if err != nil {
 		return domain.Portfolio{}, fmt.Errorf("insert portfolio: %w", err)
+	}
+
+	if err := initialize(domain.PortfolioID(row.ID)); err != nil {
+		return domain.Portfolio{}, err
+	}
+
+	if err := ctx.Err(); err != nil {
+		return domain.Portfolio{}, err
+	}
+
+	if err := transaction.Commit(ctx); err != nil {
+		return domain.Portfolio{}, fmt.Errorf("commit portfolio creation: %w", err)
 	}
 
 	return portfolioFromRow(row.ID, row.OwnerUserID, row.Name, row.CreatedAt.Time), nil

@@ -29,6 +29,7 @@ func Install(ctx context.Context, portfolioDir, stage string) error {
 
 	fd := int(dir.Fd())
 	name := filepath.Base(stage)
+
 	var current unix.Stat_t
 
 	err = unix.Fstatat(fd, "workspace", &current, unix.AT_SYMLINK_NOFOLLOW)

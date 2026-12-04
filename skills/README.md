@@ -1,6 +1,6 @@
 # Skills
 
-Skills is an international qualification registry. Organizations issue credentials to holders, who can present their qualifications and manage their portfolios.
+Skills is an international qualifications registry. Organizations issue credentials, holders manage their portfolios, and recipients can read the public details of a credential.
 
 ## Components
 

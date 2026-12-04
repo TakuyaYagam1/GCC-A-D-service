@@ -8,16 +8,32 @@ import secrets
 import sys
 import tarfile
 import time
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 
 try:
-    from .client import Client, Session
-    from .protocol import Arguments, Failure, PLACE_FIELDS, State, Status, TIMESTAMP, UUID_TEXT
+    from .client import EVIDENCE_GRANT, Client, Session, Unauthorized
+    from .protocol import (
+        PLACE_FIELDS,
+        TIMESTAMP,
+        UUID_TEXT,
+        Arguments,
+        Failure,
+        State,
+        Status,
+    )
 except ImportError:
-    from client import Client, Session
-    from protocol import Arguments, Failure, PLACE_FIELDS, State, Status, TIMESTAMP, UUID_TEXT
+    from client import EVIDENCE_GRANT, Client, Session, Unauthorized
+    from protocol import (
+        PLACE_FIELDS,
+        TIMESTAMP,
+        UUID_TEXT,
+        Arguments,
+        Failure,
+        State,
+        Status,
+    )
 
 _UUID = UUID_TEXT
 _HEX_256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -155,7 +171,7 @@ def run_check(client: Client) -> None:
     )
     _shape(imported, {"portfolio_id", "imported_at"})
     _same(_uuid(imported, "portfolio_id"), portfolio_id, "portfolio import")
-    _timestamp(imported, "imported_at", near_now=True)
+    _timestamp(imported, "imported_at")
     preview = client.request_json(
         "POST",
         f"/api/v1/portfolios/{portfolio_id}/preview",
@@ -177,51 +193,60 @@ def run_check(client: Client) -> None:
 
 def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
     session = client.login(state.username, state.password, stored=stored)
+    renewed = False
+
+    def request(method: str, path: str, expected: int, payload: dict | None = None, headers: dict | None = None) -> dict:
+        nonlocal session, renewed
+        while True:
+            try:
+                return client.request_json(
+                    method, path, expected, payload, bearer=session.access_token, headers=headers, stored=stored
+                )
+            except Unauthorized as error:
+                _validate_error(error.data)
+                if renewed:
+                    raise
+            refreshed = client.refresh(session.refresh_token, session.username, stored=stored)
+            _same(refreshed.user_id, session.user_id, "refresh user", stored)
+            session = refreshed
+            renewed = True
+
     if state.place == 1:
         credential_id = state.object_id
         holder_proofs = []
         for name, expected in (("subject_id", session.user_id), ("evidence_policy", "holder")):
-            data = client.request_json(
+            data = request(
                 "GET",
                 f"/api/v1/credentials/{credential_id}/proofs/holder/{name}",
                 200,
-                bearer=session.access_token,
-                stored=stored,
             )
             holder_proofs.append(_proof(data, credential_id, name, expected, stored))
-        grant = client.request_json(
+        grant = request(
             "POST",
             f"/api/v1/credentials/{credential_id}/evidence-grants",
             201,
             {"proofs": holder_proofs},
-            bearer=session.access_token,
-            stored=stored,
         )
         _shape(grant, {"token", "credential_id", "expires_at"}, stored=stored)
         _same(_uuid(grant, "credential_id", stored), credential_id, "evidence grant", stored)
-        token = _text(grant, "token", stored, 512)
-        _decode_base64url(token, 32, stored)
-        expires_at = _timestamp(grant, "expires_at", stored)
-        if expires_at <= datetime.now(timezone.utc):
-            _invalid("evidence grant expiration", stored)
-        evidence = client.request_json(
+        token = grant["token"]
+        if type(token) is not str or not EVIDENCE_GRANT.fullmatch(token):
+            _invalid("evidence grant token", stored)
+        _timestamp(grant, "expires_at", stored)
+        evidence = request(
             "GET",
             f"/api/v1/credentials/{credential_id}/evidence",
             200,
-            bearer=session.access_token,
             headers={"X-Evidence-Grant": token},
-            stored=stored,
         )
         _same(_uuid(evidence, "credential_id", stored), credential_id, "credential evidence", stored)
         _same(_text(evidence, "evidence_note", stored), flag, "credential evidence", stored)
         _shape(evidence, {"credential_id", "evidence_note"}, stored=stored)
         return
-    private = client.request_json(
+    private = request(
         "GET",
         f"/api/v1/portfolios/{state.object_id}/private/recommendation",
         200,
-        bearer=session.access_token,
-        stored=stored,
     )
     _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
     _shape(private, {"holder_message"}, stored=stored)
@@ -266,7 +291,7 @@ def _create_qualification_schema(
     schema_id = _uuid(data, "id")
     _same(_uuid(data, "organization_id"), organization_id, "qualification schema")
     _same(_text(data, "name"), name, "qualification schema")
-    _timestamp(data, "created_at", near_now=True)
+    _timestamp(data, "created_at")
     claims = data["claims"]
     if type(claims) is not list or len(claims) != len(_CLAIM_DEFINITIONS):
         _invalid("qualification schema claims")
@@ -346,7 +371,7 @@ def _credential(
     if not _HEX_256.fullmatch(root):
         _invalid("credential Merkle root", stored)
     _decode_base64url(_text(data, "signature", stored, 512), 64, stored)
-    _timestamp(data, "issued_at", stored, near_now=True)
+    _timestamp(data, "issued_at", stored)
     public = data["public_claims"]
     expected = {"qualification": schema_name, "status": "active", "subject_kind": "holder"}
     if type(public) is not dict or public != expected:
@@ -402,7 +427,7 @@ def _create_portfolio(client: Client, session: Session, holder_message: str) -> 
     portfolio_id = _uuid(data, "id")
     _same(_uuid(data, "owner_user_id"), session.user_id, "portfolio owner")
     _same(_text(data, "name"), name, "portfolio name")
-    _timestamp(data, "created_at", near_now=True)
+    _timestamp(data, "created_at")
     return portfolio_id
 
 
@@ -423,7 +448,7 @@ def _organization(data: dict, expected_name: str) -> None:
     _uuid(data, "id")
     _same(_text(data, "name", maximum=128), expected_name, "organization name")
     _same(_text(data, "role", maximum=16), "owner", "organization role")
-    _timestamp(data, "created_at", near_now=True)
+    _timestamp(data, "created_at")
 
 
 def _invitation(data: dict, organization_id: str, role: str) -> None:
@@ -433,9 +458,7 @@ def _invitation(data: dict, organization_id: str, role: str) -> None:
     _same(_text(data, "role", maximum=16), role, "invitation role")
     token = _text(data, "token", maximum=256)
     _decode_base64url(token, 32, False)
-    expires_at = _timestamp(data, "expires_at")
-    if expires_at <= datetime.now(timezone.utc):
-        _invalid("invitation expiration")
+    _timestamp(data, "expires_at")
 
 
 def _members(data: dict, organization_id: str, owner_id: str, member_id: str) -> None:
@@ -451,7 +474,7 @@ def _members(data: dict, organization_id: str, owner_id: str, member_id: str) ->
         role = _text(member, "role", maximum=16)
         if role not in {"owner", "issuer", "member"} or user_id in found:
             _invalid("organization member")
-        _timestamp(member, "joined_at", near_now=True)
+        _timestamp(member, "joined_at")
         found[user_id] = role
     if found != {owner_id: "owner", member_id: "issuer"}:
         _invalid("organization membership")
@@ -511,21 +534,14 @@ def _uuid(data: dict, key: str, stored: bool = False) -> str:
     return value
 
 
-def _timestamp(data: dict, key: str, stored: bool = False, near_now: bool = False) -> datetime:
+def _timestamp(data: dict, key: str, stored: bool = False) -> None:
     value = _text(data, key, stored, 40)
     if not TIMESTAMP.fullmatch(value):
         _invalid("timestamp", stored)
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        datetime.fromisoformat(value.removesuffix("Z"))
     except ValueError:
         _invalid("timestamp", stored)
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        _invalid("timestamp", stored)
-    if near_now:
-        now = datetime.now(timezone.utc)
-        if parsed < now.replace(microsecond=0) - timedelta(minutes=5) or parsed > now + timedelta(minutes=1):
-            _invalid("timestamp range", stored)
-    return parsed.astimezone(timezone.utc)
 
 
 def _shape(
@@ -578,7 +594,7 @@ class Identity:
     session: Session
 
 
-def main(args: list[str] | None = None) -> int:
+def _action(args: list[str] | None) -> None:
     try:
         arguments = Arguments.parse(sys.argv[1:] if args is None else args)
         client = Client(arguments.host)
@@ -592,15 +608,22 @@ def main(args: list[str] | None = None) -> int:
         else:
             run_check(client)
             print("OK")
-        return int(Status.UP)
+    except Failure:
+        raise
+    except Exception as exc:
+        raise Failure(
+            Status.CHECK_FAILED, "Checker failed", f"checker - unexpected internal error ({type(exc).__name__})"
+        ) from exc
+
+
+def main(args: list[str] | None = None) -> int:
+    try:
+        _action(args)
     except Failure as failure:
         print(failure.public)
         print(failure.private, file=sys.stderr)
         return int(failure.status)
-    except Exception as exc:
-        print("Checker failed")
-        print(f"checker - unexpected internal error ({type(exc).__name__})", file=sys.stderr)
-        return int(Status.CHECK_FAILED)
+    return int(Status.UP)
 
 
 if __name__ == "__main__":

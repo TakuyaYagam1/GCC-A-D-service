@@ -55,7 +55,7 @@ func New(root string, previewer Previewer) (*Store, error) {
 	}, nil
 }
 
-func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.PortfolioID, message domain.HolderMessage) error {
+func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.PortfolioID, message domain.HolderMessage) (resultErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -66,13 +66,21 @@ func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.Portf
 		return err
 	}
 
-	if err := ensureDirectory(portfolioDir); err != nil {
+	if err := os.Mkdir(portfolioDir, 0o700); err != nil {
 		return fmt.Errorf("create portfolio directory: %w", err)
 	}
 
+	defer func() {
+		if resultErr != nil {
+			if err := os.RemoveAll(portfolioDir); err != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("remove incomplete portfolio: %w", err))
+			}
+		}
+	}()
+
 	privateDir := filepath.Join(portfolioDir, "private")
 
-	if err := ensureDirectory(privateDir); err != nil {
+	if err := os.Mkdir(privateDir, 0o700); err != nil {
 		return fmt.Errorf("create private portfolio directory: %w", err)
 	}
 
@@ -99,23 +107,35 @@ func (s *Store) CreatePrivateRecommendation(ctx context.Context, id domain.Portf
 		writeErr = io.ErrShortWrite
 	}
 
-	closeErr := file.Close()
+	var syncErr error
 
-	if writeErr != nil || closeErr != nil {
-		cleanupErr := os.Remove(path)
-
-		if errors.Is(cleanupErr, os.ErrNotExist) {
-			cleanupErr = nil
-		}
-
-		return errors.Join(
-			wrapIf("write private recommendation", writeErr),
-			wrapIf("close private recommendation", closeErr),
-			wrapIf("remove incomplete private recommendation", cleanupErr),
-		)
+	if writeErr == nil {
+		syncErr = file.Sync()
 	}
 
-	return nil
+	closeErr := file.Close()
+
+	if err := errors.Join(
+		wrapIf("write private recommendation", writeErr),
+		wrapIf("sync private recommendation", syncErr),
+		wrapIf("close private recommendation", closeErr),
+	); err != nil {
+		return err
+	}
+
+	for _, path := range [...]string{privateDir, portfolioDir, s.root} {
+		dir, err := os.Open(path)
+
+		if err != nil {
+			return fmt.Errorf("open directory %q: %w", path, err)
+		}
+
+		if err := errors.Join(dir.Sync(), dir.Close()); err != nil {
+			return fmt.Errorf("persist directory %q: %w", path, err)
+		}
+	}
+
+	return ctx.Err()
 }
 
 func (s *Store) ReadPrivateRecommendation(ctx context.Context, id domain.PortfolioID) (domain.HolderMessage, error) {

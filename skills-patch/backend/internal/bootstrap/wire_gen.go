@@ -142,6 +142,7 @@ func provideInitializer(auth *usecase.Auth, credential *usecase.Credential) func
 		if err := auth.Initialize(ctx); err != nil {
 			return err
 		}
+
 		return credential.Initialize(ctx)
 	}
 }

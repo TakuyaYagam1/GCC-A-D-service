@@ -67,7 +67,7 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
 diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
 --- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
-@@ -340,33 +340,9 @@
+@@ -360,33 +360,9 @@
  				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
  			}
  

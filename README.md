@@ -3,7 +3,7 @@
 ## International qualifications registry
 
 Skills stores digital diplomas, certificates, and professional licenses.
-Training centers issue qualifications, and holders manage their credentials and portfolios.
+Training centers issue credentials. Holders can present them to recipients, who can read their public details.
 
 ## Project structure
 

@@ -14,9 +14,9 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
 try:
-    from .protocol import Failure, Status, UUID_TEXT
+    from .protocol import UUID_TEXT, Failure, Status
 except ImportError:
-    from protocol import Failure, Status, UUID_TEXT
+    from protocol import UUID_TEXT, Failure, Status
 
 DEFAULT_PORT = 8081
 REQUEST_TIMEOUT = 1.5
@@ -26,6 +26,7 @@ MAX_REQUEST_BODY = 131072
 MAX_ARCHIVE_BODY = 1048576
 MAX_RESPONSE_BYTES = 65536
 READ_CHUNK_BYTES = 4096
+EVIDENCE_GRANT = re.compile(r"(?![ \t])[^\x00-\x08\x0a-\x1f\x7f\ud800-\udfff]{32,512}(?<![ \t])\Z")
 _HOSTNAME = re.compile(
     r"(?=.{1,253}\Z)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)"
     r"(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\.?\Z"
@@ -39,6 +40,16 @@ _COOKIE_DATE = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+\Z")
+
+
+class Unauthorized(Failure):
+    def __init__(self, data: dict, stored: bool):
+        super().__init__(
+            Status.CORRUPT if stored else Status.MUMBLE,
+            "Stored flag is unavailable" if stored else "Unexpected service response",
+            "Client - authenticated request rejected (HTTP 401)",
+        )
+        self.data = data
 
 
 @dataclass(frozen=True)
@@ -185,14 +196,18 @@ class Client:
             method, path, body, request_headers, expected, stored
         )
         self.validate_content_type(response_headers)
-        return self.parse_json(content), response_headers
+        data = self.parse_json(content)
+        if status != expected:
+            self.validate_no_cookie(response_headers)
+            raise Unauthorized(data, stored)
+        return data, response_headers
 
     def _exchange(
         self,
         method: str,
         path: str,
         body: bytes | None,
-        request_headers: dict[str, str],
+        request_headers: dict[str, str | bytes],
         expected: int,
         stored: bool,
     ) -> tuple[int, object, bytes]:
@@ -214,13 +229,14 @@ class Client:
             transport.settimeout(self.timeout())
             response = connection.getresponse()
             response_headers = response.headers
-            self.validate_status(response.status, expected, stored)
+            if response.status != 401 or "Authorization" not in request_headers:
+                self.validate_status(response.status, expected, stored)
             self.validate_framing(response_headers)
             content = self.read_body(response, transport, response_headers)
             return response.status, response_headers, content
         except Failure:
             raise
-        except (TimeoutError, socket.timeout):
+        except TimeoutError:
             raise Failure(
                 Status.DOWN,
                 "Service unavailable",
@@ -253,7 +269,7 @@ class Client:
         content_type: str | None,
         raw_body: bytes | None,
         max_body_bytes: int,
-    ) -> tuple[bytes | None, dict[str, str]]:
+    ) -> tuple[bytes | None, dict[str, str | bytes]]:
         if (
             type(method) is not str
             or not _HTTP_TOKEN.fullmatch(method)
@@ -300,7 +316,7 @@ class Client:
                 "Checker invocation failed",
                 "Client._prepare_request - request body exceeds size limit",
             )
-        request_headers = {"Accept": "application/json", "Connection": "close"}
+        request_headers: dict[str, str | bytes] = {"Accept": "application/json", "Connection": "close"}
         if headers is not None:
             if type(headers) is not dict:
                 raise Failure(
@@ -317,13 +333,14 @@ class Client:
                     or "\r" in value
                     or "\n" in value
                     or name.lower() in reserved
+                    or (name.lower() == "x-evidence-grant" and not EVIDENCE_GRANT.fullmatch(value))
                 ):
                     raise Failure(
                         Status.CHECK_FAILED,
                         "Checker invocation failed",
                         "Client._prepare_request - invalid request header",
                     )
-                request_headers[name] = value
+                request_headers[name] = value.encode("utf-8") if name.lower() == "x-evidence-grant" else value
         if request_content_type is not None:
             if (
                 type(request_content_type) is not str
@@ -488,7 +505,7 @@ class Client:
                 self._invalid_http("invalid refresh cookie expiry")
             try:
                 expiry = parsedate_to_datetime(attributes["expires"])
-                if expiry.tzinfo is None or ("max-age" not in attributes and expiry.timestamp() <= time.time()):
+                if expiry.tzinfo is None:
                     self._invalid_http("invalid refresh cookie expiry")
             except (OverflowError, OSError, TypeError, ValueError):
                 self._invalid_http("invalid refresh cookie expiry")
@@ -560,19 +577,16 @@ class Client:
                 type(claims[name]) not in (int, float) or not 0 <= claims[name] < 253402300800
             ):
                 raise ValueError("invalid JWT time")
-        now = time.time()
-        tolerance = 5
-        issued = claims.get("iat")
-        if (issued is not None and issued > now + tolerance) or claims.get("nbf", 0) > now:
-            raise ValueError("future JWT")
         expires = claims.get("exp")
-        if expires is not None:
-            remaining = expires - now
-            if (
-                not 0 < remaining <= 300 + tolerance
-                or (expires_in is not None and abs(remaining - expires_in) > tolerance)
-                or (issued is not None and not 0 < expires - issued <= 300 + tolerance)
-            ):
+        if expires is None:
+            return
+        not_before = claims.get("nbf")
+        if not_before is not None and not_before >= expires:
+            raise ValueError("invalid JWT validity interval")
+        issued = claims.get("iat", not_before)
+        if issued is not None:
+            lifetime = expires - issued
+            if not 0 < lifetime <= 300 or (expires_in is not None and abs(lifetime - expires_in) > 5):
                 raise ValueError("invalid JWT lifetime")
 
     @staticmethod
@@ -641,12 +655,13 @@ class Client:
         )
         return self._session(data, headers, username)
 
-    def refresh(self, token: str, username: str) -> Session:
+    def refresh(self, token: str, username: str, stored: bool = False) -> Session:
         data, headers = self._request_json(
             "POST",
             "/api/v1/auth/refresh",
             200,
             cookie=token,
+            stored=stored,
         )
         session = self._session(data, headers, username)
         if session.refresh_token == token:

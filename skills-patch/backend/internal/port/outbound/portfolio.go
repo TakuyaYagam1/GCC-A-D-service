@@ -9,7 +9,12 @@ import (
 )
 
 type PortfolioRepository interface {
-	Create(context.Context, domain.UserID, domain.PortfolioName) (domain.Portfolio, error)
+	Create(
+		ctx context.Context,
+		ownerID domain.UserID,
+		name domain.PortfolioName,
+		initialize func(domain.PortfolioID) error,
+	) (domain.Portfolio, error)
 	ByID(context.Context, domain.PortfolioID) (domain.Portfolio, error)
 	ListOwned(
 		context.Context,
