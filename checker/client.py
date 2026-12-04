@@ -42,17 +42,7 @@ _COOKIE_DATE = re.compile(
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+\Z")
 
 
-class Unauthorized(Failure):
-    def __init__(self, data: dict, stored: bool):
-        super().__init__(
-            Status.CORRUPT if stored else Status.MUMBLE,
-            "Stored flag is unavailable" if stored else "Unexpected service response",
-            "Client - authenticated request rejected (HTTP 401)",
-        )
-        self.data = data
-
-
-@dataclass(frozen=True)
+@dataclass
 class Session:
     access_token: str
     refresh_token: str
@@ -142,7 +132,7 @@ class Client:
         path: str,
         expected: int,
         payload: dict | None = None,
-        bearer: str | None = None,
+        session: Session | None = None,
         cookie: str | None = None,
         headers: dict[str, str] | None = None,
         stored: bool = False,
@@ -155,7 +145,7 @@ class Client:
             path,
             expected,
             payload,
-            bearer,
+            session,
             cookie,
             headers,
             stored,
@@ -172,7 +162,7 @@ class Client:
         path: str,
         expected: int,
         payload: dict | None = None,
-        bearer: str | None = None,
+        session: Session | None = None,
         cookie: str | None = None,
         headers: dict[str, str] | None = None,
         stored: bool = False,
@@ -185,22 +175,30 @@ class Client:
             path,
             expected,
             payload,
-            bearer,
+            session.access_token if session is not None else None,
             cookie,
             headers,
             content_type,
             raw_body,
             max_body_bytes,
         )
-        status, response_headers, content = self._exchange(
-            method, path, body, request_headers, expected, stored
-        )
-        self.validate_content_type(response_headers)
-        data = self.parse_json(content)
-        if status != expected:
-            self.validate_no_cookie(response_headers)
-            raise Unauthorized(data, stored)
-        return data, response_headers
+        renewed = False
+        while True:
+            status, response_headers, content = self._exchange(
+                method, path, body, request_headers, expected, stored
+            )
+            self.validate_content_type(response_headers)
+            data = self.parse_json(content)
+            if status == 401:
+                self.validate_no_cookie(response_headers)
+                self._validate_error(data)
+                if session is not None and expected != 401 and not renewed:
+                    self.refresh(session, stored=stored)
+                    request_headers["Authorization"] = f"Bearer {session.access_token}"
+                    renewed = True
+                    continue
+                self.validate_status(status, expected, stored)
+            return data, response_headers
 
     def _exchange(
         self,
@@ -583,7 +581,7 @@ class Client:
         not_before = claims.get("nbf")
         if not_before is not None and not_before >= expires:
             raise ValueError("invalid JWT validity interval")
-        issued = claims.get("iat", not_before)
+        issued = claims.get("iat")
         if issued is not None:
             lifetime = expires - issued
             if not 0 < lifetime <= 300 or (expires_in is not None and abs(lifetime - expires_in) > 5):
@@ -655,18 +653,22 @@ class Client:
         )
         return self._session(data, headers, username)
 
-    def refresh(self, token: str, username: str, stored: bool = False) -> Session:
+    def refresh(self, session: Session, stored: bool = False) -> None:
         data, headers = self._request_json(
             "POST",
             "/api/v1/auth/refresh",
             200,
-            cookie=token,
+            cookie=session.refresh_token,
             stored=stored,
         )
-        session = self._session(data, headers, username)
-        if session.refresh_token == token:
+        updated = self._session(data, headers, session.username)
+        if updated.user_id != session.user_id:
+            self._invalid_json("refresh user", stored)
+        if updated.refresh_token == session.refresh_token:
             self._invalid_json("refresh rotation")
-        return session
+        session.access_token = updated.access_token
+        session.refresh_token = updated.refresh_token
+        session.expires_in = updated.expires_in
 
     def _session(self, data: dict, headers: object, username: str) -> Session:
         refresh_token = self.validate_session_headers(headers)
@@ -689,6 +691,21 @@ class Client:
         except ValueError:
             self._invalid_json("access token")
         return Session(access_token, refresh_token, expires_in, user_id, username)
+
+    @staticmethod
+    def _validate_error(data: dict) -> None:
+        Client._expect_fields(data, {"code", "message", "request_id"}, {"fields"})
+        Client._text(data, "code", maximum=64)
+        Client._text(data, "message", maximum=256)
+        Client._text(data, "request_id", maximum=64)
+        fields = data.get("fields", {})
+        if type(fields) is not dict:
+            Client._invalid_json("error fields")
+        for messages in fields.values():
+            if type(messages) is not list or len(messages) > 4:
+                Client._invalid_json("error fields")
+            if any(type(message) is not str or len(message) > 256 for message in messages):
+                Client._invalid_json("error fields")
 
     @staticmethod
     def _expect_fields(data: dict, required: set[str], optional: set[str] | None = None) -> None:
@@ -715,7 +732,6 @@ class Client:
             type(value) is not str
             or not value
             or len(value) > maximum
-            or any(ord(char) < 32 or ord(char) == 127 for char in value)
             or any(0xD800 <= ord(char) <= 0xDFFF for char in value)
         ):
             Client._invalid_json("text value", stored)

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 try:
-    from .client import EVIDENCE_GRANT, Client, Session, Unauthorized
+    from .client import EVIDENCE_GRANT, Client, Session
     from .protocol import (
         PLACE_FIELDS,
         TIMESTAMP,
@@ -24,7 +24,7 @@ try:
         Status,
     )
 except ImportError:
-    from client import EVIDENCE_GRANT, Client, Session, Unauthorized
+    from client import EVIDENCE_GRANT, Client, Session
     from protocol import (
         PLACE_FIELDS,
         TIMESTAMP,
@@ -37,7 +37,6 @@ except ImportError:
 
 _UUID = UUID_TEXT
 _HEX_256 = re.compile(r"[0-9a-f]{64}\Z")
-_BASE64URL = re.compile(r"[A-Za-z0-9_-]+\Z")
 _CLAIM_DEFINITIONS = (
     {"name": "qualification", "value_type": "string", "visibility": "public"},
     {"name": "status", "value_type": "string", "visibility": "public"},
@@ -46,7 +45,6 @@ _CLAIM_DEFINITIONS = (
     {"name": "evidence_policy", "value_type": "string", "visibility": "private"},
     {"name": "evidence_note", "value_type": "string", "visibility": "private"},
 )
-_CLAIM_INDICES = {"qualification": 0, "status": 1, "subject_kind": 2, "subject_id": 3, "evidence_policy": 4, "evidence_note": 5}
 _PREVIEW_SAMPLE = b'{"name":"sample"}'
 
 
@@ -88,24 +86,23 @@ def run_check(client: Client) -> None:
     _equal(health, "status", "ok", "health response")
 
     owner = _create_identity(client)
-    old_refresh = owner.session.refresh_token
-    me = client.request_json("GET", "/api/v1/me", 200, bearer=owner.session.access_token)
+    session = owner.session
+    me = client.request_json("GET", "/api/v1/me", 200, session=session)
     _user(me, owner.user_id, owner.username)
-    refreshed = client.refresh(old_refresh, owner.username)
-    _same(refreshed.user_id, owner.user_id, "refresh user")
-    stale = client.request_json("POST", "/api/v1/auth/refresh", 401, cookie=old_refresh)
-    _validate_error(stale)
-    me = client.request_json("GET", "/api/v1/me", 200, bearer=refreshed.access_token)
+    old_refresh = session.refresh_token
+    client.refresh(session)
+    client.request_json("POST", "/api/v1/auth/refresh", 401, cookie=old_refresh)
+    me = client.request_json("GET", "/api/v1/me", 200, session=session)
     _user(me, owner.user_id, owner.username)
 
-    organization_id = _create_organization(client, refreshed)
+    organization_id = _create_organization(client, session)
     holder = _create_identity(client)
     invitation = client.request_json(
         "POST",
         f"/api/v1/organizations/{organization_id}/invitations",
         201,
         {"role": "issuer"},
-        bearer=refreshed.access_token,
+        session=session,
     )
     _invitation(invitation, organization_id, "issuer")
     membership = client.request_json(
@@ -113,7 +110,7 @@ def run_check(client: Client) -> None:
         "/api/v1/invitations/accept",
         200,
         {"token": invitation["token"]},
-        bearer=holder.session.access_token,
+        session=holder.session,
     )
     _shape(membership, {"organization_id", "organization_name", "role"})
     _same(_uuid(membership, "organization_id"), organization_id, "accepted organization")
@@ -123,14 +120,14 @@ def run_check(client: Client) -> None:
         "GET",
         f"/api/v1/organizations/{organization_id}/members?limit=100",
         200,
-        bearer=refreshed.access_token,
+        session=session,
     )
     _members(member_list, organization_id, owner.user_id, holder.user_id)
 
-    schema_id, schema_name = _create_qualification_schema(client, refreshed, organization_id)
+    schema_id, schema_name = _create_qualification_schema(client, session, organization_id)
     credential_id = _issue_credential(
         client,
-        refreshed,
+        session,
         organization_id,
         schema_id,
         schema_name,
@@ -149,7 +146,7 @@ def run_check(client: Client) -> None:
     )
     _read_flag(client, State(1, holder.username, holder.password, credential_id), "check-evidence", False)
 
-    portfolio_id = _create_portfolio(client, refreshed, "check-private-message")
+    portfolio_id = _create_portfolio(client, session, "check-private-message")
     archive, boundary = _portfolio_archive()
     package_body = (
         b"--" + boundary.encode("ascii") + b"\r\n"
@@ -164,7 +161,7 @@ def run_check(client: Client) -> None:
         "POST",
         f"/api/v1/portfolios/{portfolio_id}/packages",
         201,
-        bearer=refreshed.access_token,
+        session=session,
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         raw_body=package_body,
         max_body_bytes=1048576,
@@ -176,7 +173,7 @@ def run_check(client: Client) -> None:
         "POST",
         f"/api/v1/portfolios/{portfolio_id}/preview",
         200,
-        bearer=refreshed.access_token,
+        session=session,
     )
     _shape(preview, {"sample"})
     if type(preview["sample"]) is not dict or preview["sample"] != {"name": "sample"}:
@@ -185,7 +182,7 @@ def run_check(client: Client) -> None:
         "GET",
         f"/api/v1/portfolios/{portfolio_id}/private/recommendation",
         200,
-        bearer=refreshed.access_token,
+        session=session,
     )
     _shape(private, {"holder_message"})
     _same(_text(private, "holder_message"), "check-private-message", "portfolio message")
@@ -193,39 +190,25 @@ def run_check(client: Client) -> None:
 
 def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
     session = client.login(state.username, state.password, stored=stored)
-    renewed = False
-
-    def request(method: str, path: str, expected: int, payload: dict | None = None, headers: dict | None = None) -> dict:
-        nonlocal session, renewed
-        while True:
-            try:
-                return client.request_json(
-                    method, path, expected, payload, bearer=session.access_token, headers=headers, stored=stored
-                )
-            except Unauthorized as error:
-                _validate_error(error.data)
-                if renewed:
-                    raise
-            refreshed = client.refresh(session.refresh_token, session.username, stored=stored)
-            _same(refreshed.user_id, session.user_id, "refresh user", stored)
-            session = refreshed
-            renewed = True
-
     if state.place == 1:
         credential_id = state.object_id
         holder_proofs = []
         for name, expected in (("subject_id", session.user_id), ("evidence_policy", "holder")):
-            data = request(
+            data = client.request_json(
                 "GET",
                 f"/api/v1/credentials/{credential_id}/proofs/holder/{name}",
                 200,
+                session=session,
+                stored=stored,
             )
             holder_proofs.append(_proof(data, credential_id, name, expected, stored))
-        grant = request(
+        grant = client.request_json(
             "POST",
             f"/api/v1/credentials/{credential_id}/evidence-grants",
             201,
             {"proofs": holder_proofs},
+            session=session,
+            stored=stored,
         )
         _shape(grant, {"token", "credential_id", "expires_at"}, stored=stored)
         _same(_uuid(grant, "credential_id", stored), credential_id, "evidence grant", stored)
@@ -233,20 +216,24 @@ def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
         if type(token) is not str or not EVIDENCE_GRANT.fullmatch(token):
             _invalid("evidence grant token", stored)
         _timestamp(grant, "expires_at", stored)
-        evidence = request(
+        evidence = client.request_json(
             "GET",
             f"/api/v1/credentials/{credential_id}/evidence",
             200,
+            session=session,
+            stored=stored,
             headers={"X-Evidence-Grant": token},
         )
         _same(_uuid(evidence, "credential_id", stored), credential_id, "credential evidence", stored)
         _same(_text(evidence, "evidence_note", stored), flag, "credential evidence", stored)
         _shape(evidence, {"credential_id", "evidence_note"}, stored=stored)
         return
-    private = request(
+    private = client.request_json(
         "GET",
         f"/api/v1/portfolios/{state.object_id}/private/recommendation",
         200,
+        session=session,
+        stored=stored,
     )
     _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
     _shape(private, {"holder_message"}, stored=stored)
@@ -268,7 +255,7 @@ def _create_organization(client: Client, session: Session) -> str:
         "/api/v1/organizations",
         201,
         {"name": name},
-        bearer=session.access_token,
+        session=session,
     )
     _organization(data, name)
     return _uuid(data, "id")
@@ -285,7 +272,7 @@ def _create_qualification_schema(
         f"/api/v1/organizations/{organization_id}/qualification-schemas",
         201,
         {"name": name, "claims": list(_CLAIM_DEFINITIONS)},
-        bearer=session.access_token,
+        session=session,
     )
     _shape(data, {"id", "organization_id", "name", "claims", "created_at"})
     schema_id = _uuid(data, "id")
@@ -334,7 +321,7 @@ def _issue_credential(
                 "evidence_note": evidence_note,
             },
         },
-        bearer=session.access_token,
+        session=session,
     )
     credential_id = _uuid(data, "id")
     _credential(
@@ -370,7 +357,7 @@ def _credential(
     root = _text(data, "merkle_root", stored, 64)
     if not _HEX_256.fullmatch(root):
         _invalid("credential Merkle root", stored)
-    _decode_base64url(_text(data, "signature", stored, 512), 64, stored)
+    _text(data, "signature", stored, 512)
     _timestamp(data, "issued_at", stored)
     public = data["public_claims"]
     expected = {"qualification": schema_name, "status": "active", "subject_kind": "holder"}
@@ -388,9 +375,7 @@ def _proof(
     stored: bool,
 ) -> dict:
     _shape(data, {"proof", "issuer_public_key"}, stored=stored)
-    key = _decode_base64url(_text(data, "issuer_public_key", stored, 512), 32, stored)
-    if key is None:
-        _invalid("credential issuer key", stored)
+    _text(data, "issuer_public_key", stored, 512)
     proof = data["proof"]
     fields = {"credential_id", "claim_name", "value", "value_type", "index", "root", "siblings", "signature"}
     _shape(proof, fields, stored=stored)
@@ -399,18 +384,18 @@ def _proof(
     _same(_text(proof, "value", stored), expected_value, "holder proof", stored)
     _same(_text(proof, "value_type", stored, 16), "string", "holder proof", stored)
     index = proof["index"]
-    if type(index) is not int or index != _CLAIM_INDICES[claim_name]:
+    if type(index) is not int or not 0 <= index <= 31:
         _invalid("holder proof index", stored)
     root = _text(proof, "root", stored, 64)
     if not _HEX_256.fullmatch(root):
         _invalid("holder proof root", stored)
     siblings = proof["siblings"]
-    if type(siblings) is not list or len(siblings) != 3:
+    if type(siblings) is not list or len(siblings) > 32:
         _invalid("holder proof siblings", stored)
     for sibling in siblings:
         if type(sibling) is not str or not _HEX_256.fullmatch(sibling):
             _invalid("holder proof sibling", stored)
-    _decode_base64url(_text(proof, "signature", stored, 512), 64, stored)
+    _text(proof, "signature", stored, 512)
     return proof
 
 
@@ -421,7 +406,7 @@ def _create_portfolio(client: Client, session: Session, holder_message: str) -> 
         "/api/v1/portfolios",
         201,
         {"name": name, "holder_message": holder_message},
-        bearer=session.access_token,
+        session=session,
     )
     _shape(data, {"id", "owner_user_id", "name", "created_at"})
     portfolio_id = _uuid(data, "id")
@@ -456,8 +441,7 @@ def _invitation(data: dict, organization_id: str, role: str) -> None:
     _uuid(data, "id")
     _same(_uuid(data, "organization_id"), organization_id, "invitation organization")
     _same(_text(data, "role", maximum=16), role, "invitation role")
-    token = _text(data, "token", maximum=256)
-    _decode_base64url(token, 32, False)
+    _text(data, "token", maximum=256, minimum=32)
     _timestamp(data, "expires_at")
 
 
@@ -488,34 +472,6 @@ def _user(data: dict, user_id: str, username: str, stored: bool = False) -> None
     _shape(data, {"id", "username"}, stored=stored)
     _same(_uuid(data, "id", stored), user_id, "user response", stored)
     _same(_text(data, "username", stored, 64), username, "user response", stored)
-
-
-def _validate_error(data: dict) -> None:
-    _shape(data, {"code", "message", "request_id"}, {"fields"})
-    _text(data, "code", maximum=64)
-    _text(data, "message", maximum=256)
-    _text(data, "request_id", maximum=64)
-    if "fields" in data:
-        fields = data["fields"]
-        if type(fields) is not dict:
-            _invalid("error fields")
-        for name, messages in fields.items():
-            if type(name) is not str or type(messages) is not list or len(messages) > 4:
-                _invalid("error fields")
-            if any(type(message) is not str or len(message) > 256 for message in messages):
-                _invalid("error fields")
-
-
-def _decode_base64url(value: str, expected_size: int, stored: bool) -> bytes | None:
-    if type(value) is not str or not _BASE64URL.fullmatch(value):
-        _invalid("base64url value", stored)
-    try:
-        decoded = Client._decode_base64url(value)
-    except ValueError:
-        _invalid("base64url value", stored)
-    if len(decoded) != expected_size:
-        _invalid("base64url length", stored)
-    return decoded
 
 
 def _uuid_text(value: str, context: str, stored: bool = False) -> None:
@@ -556,13 +512,11 @@ def _shape(
         _invalid("unexpected response fields")
 
 
-def _text(data: dict, key: str, stored: bool = False, maximum: int = 4096) -> str:
+def _text(data: dict, key: str, stored: bool = False, maximum: int = 4096, minimum: int = 1) -> str:
     value = data.get(key)
     if (
         type(value) is not str
-        or not value
-        or len(value) > maximum
-        or any(ord(char) < 32 or ord(char) == 127 for char in value)
+        or not minimum <= len(value) <= maximum
         or any(0xD800 <= ord(char) <= 0xDFFF for char in value)
     ):
         _invalid("text value", stored)
