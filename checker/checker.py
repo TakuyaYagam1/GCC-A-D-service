@@ -228,13 +228,13 @@ def _read_evidence(client: Client, session: Session, credential_id: str, proofs:
         token = grant["token"]
         if type(token) is not str or not EVIDENCE_GRANT.fullmatch(token):
             _invalid("evidence grant token", stored)
-        expires_at = _timestamp(grant, "expires_at", stored)
+        _timestamp(grant, "expires_at", stored)
         try:
             return client.request_json(
                 "GET", f"{path}/evidence", 200, session=session, stored=stored, headers={"X-Evidence-Grant": token}
             )
         except EvidenceDenied:
-            if renewed or datetime.now(expires_at.tzinfo) < expires_at:
+            if renewed:
                 raise
             renewed = True
 
@@ -475,12 +475,12 @@ def _user(data: dict, user_id: str, username: str, stored: bool = False) -> None
     _same(_text(data, "username", stored, 64), username, "user response", stored)
 
 
-def _timestamp(data: dict, key: str, stored: bool = False) -> datetime:
+def _timestamp(data: dict, key: str, stored: bool = False) -> None:
     value = _text(data, key, stored, 40)
     if not TIMESTAMP.fullmatch(value):
         _invalid("timestamp", stored)
     try:
-        return datetime.fromisoformat(value)
+        datetime.fromisoformat(value)
     except ValueError:
         _invalid("timestamp", stored)
 

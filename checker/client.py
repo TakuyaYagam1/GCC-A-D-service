@@ -185,13 +185,6 @@ class Client:
         raw_body: bytes | None = None,
         max_body_bytes: int = MAX_REQUEST_BODY,
     ) -> tuple[dict, object]:
-        self.request_count += 1
-        if self.request_count > MAX_REQUESTS:
-            raise Failure(
-                Status.CHECK_FAILED,
-                "Checker invocation failed",
-                "Client._request_json - request count limit exceeded",
-            )
         body, request_headers = self._prepare_request(
             method,
             path,
@@ -214,20 +207,13 @@ class Client:
             if status in {401, 403}:
                 self.validate_no_cookie(response_headers)
                 self._validate_error(data)
-                if status == 401 and session is not None and expected != 401 and self._can_renew(session, renewals):
+                if status == 401 and session is not None and expected != 401 and renewals < 2:
                     self.refresh(session, stored=stored)
                     request_headers["Authorization"] = f"Bearer {session.access_token}"
                     renewals += 1
                     continue
                 self.validate_status(status, expected, stored, EvidenceDenied if status == 403 else Failure)
             return data, response_headers
-
-    @staticmethod
-    def _can_renew(session: Session, renewals: int) -> bool:
-        if renewals != 1:
-            return renewals == 0
-        expires = Client._access_token_claims(session.access_token).get("exp")
-        return expires is not None and expires <= time.time()
 
     def _exchange(
         self,
@@ -238,7 +224,14 @@ class Client:
         expected: int,
         stored: bool,
     ) -> tuple[int, object, bytes]:
+        if self.request_count >= MAX_REQUESTS:
+            raise Failure(
+                Status.CHECK_FAILED,
+                "Checker invocation failed",
+                "Client._exchange - request count limit exceeded",
+            )
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout())
+        self.request_count += 1
         try:
             connection.connect()
             transport = connection.sock
