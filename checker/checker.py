@@ -8,34 +8,32 @@ import secrets
 import sys
 import tarfile
 import time
-import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
 try:
-    from .client import EVIDENCE_GRANT, Client, Session
+    from .client import EVIDENCE_GRANT, Client, EvidenceDenied, Session
+    from .client import uuid_field as _uuid
     from .protocol import (
         PLACE_FIELDS,
         TIMESTAMP,
-        UUID_TEXT,
         Arguments,
         Failure,
         State,
         Status,
     )
 except ImportError:
-    from client import EVIDENCE_GRANT, Client, Session
+    from client import EVIDENCE_GRANT, Client, EvidenceDenied, Session
+    from client import uuid_field as _uuid
     from protocol import (
         PLACE_FIELDS,
         TIMESTAMP,
-        UUID_TEXT,
         Arguments,
         Failure,
         State,
         Status,
     )
 
-_UUID = UUID_TEXT
 _HEX_256 = re.compile(r"[0-9a-f]{64}\Z")
 _CLAIM_DEFINITIONS = (
     {"name": "qualification", "value_type": "string", "visibility": "public"},
@@ -191,7 +189,7 @@ def run_check(client: Client) -> None:
 def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
     session = client.login(state.username, state.password, stored=stored)
     if state.place == 1:
-        credential_id = state.object_id
+        credential_id = state.object_id.lower()
         holder_proofs = []
         for name, expected in (("subject_id", session.user_id), ("evidence_policy", "holder")):
             data = client.request_json(
@@ -202,41 +200,43 @@ def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
                 stored=stored,
             )
             holder_proofs.append(_proof(data, credential_id, name, expected, stored))
-        grant = client.request_json(
-            "POST",
-            f"/api/v1/credentials/{credential_id}/evidence-grants",
-            201,
-            {"proofs": holder_proofs},
-            session=session,
-            stored=stored,
-        )
-        _shape(grant, {"token", "credential_id", "expires_at"}, stored=stored)
-        _same(_uuid(grant, "credential_id", stored), credential_id, "evidence grant", stored)
-        token = grant["token"]
-        if type(token) is not str or not EVIDENCE_GRANT.fullmatch(token):
-            _invalid("evidence grant token", stored)
-        _timestamp(grant, "expires_at", stored)
-        evidence = client.request_json(
-            "GET",
-            f"/api/v1/credentials/{credential_id}/evidence",
-            200,
-            session=session,
-            stored=stored,
-            headers={"X-Evidence-Grant": token},
-        )
+        evidence = _read_evidence(client, session, credential_id, holder_proofs, stored)
         _same(_uuid(evidence, "credential_id", stored), credential_id, "credential evidence", stored)
         _same(_text(evidence, "evidence_note", stored), flag, "credential evidence", stored)
         _shape(evidence, {"credential_id", "evidence_note"}, stored=stored)
         return
     private = client.request_json(
         "GET",
-        f"/api/v1/portfolios/{state.object_id}/private/recommendation",
+        f"/api/v1/portfolios/{state.object_id.lower()}/private/recommendation",
         200,
         session=session,
         stored=stored,
     )
     _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
     _shape(private, {"holder_message"}, stored=stored)
+
+
+def _read_evidence(client: Client, session: Session, credential_id: str, proofs: list[dict], stored: bool) -> dict:
+    path = f"/api/v1/credentials/{credential_id}"
+    renewed = False
+    while True:
+        grant = client.request_json(
+            "POST", f"{path}/evidence-grants", 201, {"proofs": proofs}, session=session, stored=stored
+        )
+        _shape(grant, {"token", "credential_id", "expires_at"}, stored=stored)
+        _same(_uuid(grant, "credential_id", stored), credential_id, "evidence grant", stored)
+        token = grant["token"]
+        if type(token) is not str or not EVIDENCE_GRANT.fullmatch(token):
+            _invalid("evidence grant token", stored)
+        expires_at = _timestamp(grant, "expires_at", stored)
+        try:
+            return client.request_json(
+                "GET", f"{path}/evidence", 200, session=session, stored=stored, headers={"X-Evidence-Grant": token}
+            )
+        except EvidenceDenied:
+            if renewed or datetime.now(expires_at.tzinfo) < expires_at:
+                raise
+            renewed = True
 
 
 def _create_identity(client: Client) -> Identity:
@@ -381,7 +381,8 @@ def _proof(
     _shape(proof, fields, stored=stored)
     _same(_uuid(proof, "credential_id", stored), credential_id, "holder proof", stored)
     _same(_text(proof, "claim_name", stored, 64), claim_name, "holder proof", stored)
-    _same(_text(proof, "value", stored), expected_value, "holder proof", stored)
+    value = _uuid(proof, "value", stored) if claim_name == "subject_id" else _text(proof, "value", stored)
+    _same(value, expected_value, "holder proof", stored)
     _same(_text(proof, "value_type", stored, 16), "string", "holder proof", stored)
     index = proof["index"]
     if type(index) is not int or not 0 <= index <= 31:
@@ -474,28 +475,12 @@ def _user(data: dict, user_id: str, username: str, stored: bool = False) -> None
     _same(_text(data, "username", stored, 64), username, "user response", stored)
 
 
-def _uuid_text(value: str, context: str, stored: bool = False) -> None:
-    if type(value) is not str or not _UUID.fullmatch(value):
-        _invalid(context, stored)
-    try:
-        if uuid.UUID(value).int == 0:
-            _invalid(context, stored)
-    except ValueError:
-        _invalid(context, stored)
-
-
-def _uuid(data: dict, key: str, stored: bool = False) -> str:
-    value = _text(data, key, stored, 36)
-    _uuid_text(value, "identifier", stored)
-    return value
-
-
-def _timestamp(data: dict, key: str, stored: bool = False) -> None:
+def _timestamp(data: dict, key: str, stored: bool = False) -> datetime:
     value = _text(data, key, stored, 40)
     if not TIMESTAMP.fullmatch(value):
         _invalid("timestamp", stored)
     try:
-        datetime.fromisoformat(value.removesuffix("Z"))
+        return datetime.fromisoformat(value)
     except ValueError:
         _invalid("timestamp", stored)
 

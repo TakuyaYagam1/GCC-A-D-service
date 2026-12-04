@@ -42,6 +42,21 @@ _COOKIE_DATE = re.compile(
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+\Z")
 
 
+class EvidenceDenied(Failure):
+    pass
+
+
+def uuid_field(data: dict, key: str, stored: bool = False) -> str:
+    value = data.get(key)
+    if (
+        type(value) is not str
+        or not UUID_TEXT.fullmatch(value)
+        or value == "00000000-0000-0000-0000-000000000000"
+    ):
+        Client._invalid_json("identifier", stored)
+    return value.lower()
+
+
 @dataclass
 class Session:
     access_token: str
@@ -170,6 +185,13 @@ class Client:
         raw_body: bytes | None = None,
         max_body_bytes: int = MAX_REQUEST_BODY,
     ) -> tuple[dict, object]:
+        self.request_count += 1
+        if self.request_count > MAX_REQUESTS:
+            raise Failure(
+                Status.CHECK_FAILED,
+                "Checker invocation failed",
+                "Client._request_json - request count limit exceeded",
+            )
         body, request_headers = self._prepare_request(
             method,
             path,
@@ -182,23 +204,30 @@ class Client:
             raw_body,
             max_body_bytes,
         )
-        renewed = False
+        renewals = 0
         while True:
             status, response_headers, content = self._exchange(
                 method, path, body, request_headers, expected, stored
             )
             self.validate_content_type(response_headers)
             data = self.parse_json(content)
-            if status == 401:
+            if status in {401, 403}:
                 self.validate_no_cookie(response_headers)
                 self._validate_error(data)
-                if session is not None and expected != 401 and not renewed:
+                if status == 401 and session is not None and expected != 401 and self._can_renew(session, renewals):
                     self.refresh(session, stored=stored)
                     request_headers["Authorization"] = f"Bearer {session.access_token}"
-                    renewed = True
+                    renewals += 1
                     continue
-                self.validate_status(status, expected, stored)
+                self.validate_status(status, expected, stored, EvidenceDenied if status == 403 else Failure)
             return data, response_headers
+
+    @staticmethod
+    def _can_renew(session: Session, renewals: int) -> bool:
+        if renewals != 1:
+            return renewals == 0
+        expires = Client._access_token_claims(session.access_token).get("exp")
+        return expires is not None and expires <= time.time()
 
     def _exchange(
         self,
@@ -209,13 +238,6 @@ class Client:
         expected: int,
         stored: bool,
     ) -> tuple[int, object, bytes]:
-        self.request_count += 1
-        if self.request_count > MAX_REQUESTS:
-            raise Failure(
-                Status.CHECK_FAILED,
-                "Checker invocation failed",
-                "Client._exchange - request count limit exceeded",
-            )
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout())
         try:
             connection.connect()
@@ -227,7 +249,10 @@ class Client:
             transport.settimeout(self.timeout())
             response = connection.getresponse()
             response_headers = response.headers
-            if response.status != 401 or "Authorization" not in request_headers:
+            if not (
+                (response.status == 401 and "Authorization" in request_headers)
+                or (response.status == 403 and "X-Evidence-Grant" in request_headers)
+            ):
                 self.validate_status(response.status, expected, stored)
             self.validate_framing(response_headers)
             content = self.read_body(response, transport, response_headers)
@@ -372,17 +397,17 @@ class Client:
             request_headers["Authorization"] = f"Bearer {bearer}"
         return body, request_headers
 
-    def validate_status(self, status: int, expected: int, stored: bool) -> None:
+    def validate_status(self, status: int, expected: int, stored: bool, failure: type[Failure] = Failure) -> None:
         if status == expected:
             return
         if stored and status in {401, 403, 404, 410}:
-            raise Failure(
+            raise failure(
                 Status.CORRUPT,
                 "Stored flag is unavailable",
                 f"Client.validate_status - stored object is inaccessible (HTTP {status})",
             )
         verdict = Status.DOWN if status == 429 or 500 <= status <= 599 else Status.MUMBLE
-        raise Failure(
+        raise failure(
             verdict,
             "Unexpected service response",
             f"Client.validate_status - expected HTTP {expected}, received {status}",
@@ -638,7 +663,7 @@ class Client:
             {"username": username, "password": password},
         )
         self._expect_fields(data, {"id", "username"})
-        user_id = self._uuid(data, "id")
+        user_id = uuid_field(data, "id")
         if self._text(data, "username") != username:
             self._invalid_json("registration user")
         return user_id
@@ -682,7 +707,7 @@ class Client:
         if type(user) is not dict:
             self._invalid_json("session user")
         self._expect_fields(user, {"id", "username"})
-        user_id = self._uuid(user, "id")
+        user_id = uuid_field(user, "id")
         if self._text(user, "username") != username:
             self._invalid_json("session username")
         access_token = self._text(data, "access_token")
@@ -712,18 +737,6 @@ class Client:
         allowed = required | (optional or set())
         if type(data) is not dict or not required.issubset(data) or not set(data).issubset(allowed):
             Client._invalid_json("response fields")
-
-    @staticmethod
-    def _uuid(data: dict, key: str, stored: bool = False) -> str:
-        value = Client._text(data, key, stored)
-        if not UUID_TEXT.fullmatch(value):
-            Client._invalid_json("identifier", stored)
-        try:
-            if __import__("uuid").UUID(value).int == 0:
-                Client._invalid_json("identifier", stored)
-        except ValueError:
-            Client._invalid_json("identifier", stored)
-        return value
 
     @staticmethod
     def _text(data: dict, key: str, stored: bool = False, maximum: int = 4096) -> str:
