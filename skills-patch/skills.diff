@@ -1,8 +1,8 @@
 # V1 - Credential disclosure proof confusion
 
-diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backend/internal/usecase/credential.go
---- a/skills/backend/internal/usecase/credential.go
-+++ b/skills-patch/backend/internal/usecase/credential.go
+diff --git a/backend/internal/usecase/credential.go b/backend/internal/usecase/credential.go
+--- a/backend/internal/usecase/credential.go
++++ b/backend/internal/usecase/credential.go
 @@ -1,6 +1,7 @@
  package usecase
  
@@ -64,9 +64,9 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
 
 # V2 - Portfolio TAR link traversal
 
-diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
---- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
-+++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
+diff --git a/backend/internal/adapter/secondary/filesystem/portfolio.go b/backend/internal/adapter/secondary/filesystem/portfolio.go
+--- a/backend/internal/adapter/secondary/filesystem/portfolio.go
++++ b/backend/internal/adapter/secondary/filesystem/portfolio.go
 @@ -360,33 +360,9 @@
  				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
  			}
@@ -104,9 +104,9 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
  
  		default:
  			return invalidPackage("unsupported TAR entry type %d for %q", header.Typeflag, header.Name)
-diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
---- a/skills/backend/internal/adapter/primary/previewworker/portfolio.go
-+++ b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
+diff --git a/backend/internal/adapter/primary/previewworker/portfolio.go b/backend/internal/adapter/primary/previewworker/portfolio.go
+--- a/backend/internal/adapter/primary/previewworker/portfolio.go
++++ b/backend/internal/adapter/primary/previewworker/portfolio.go
 @@ -158,31 +158,25 @@
  
  	defer portfolio.Close()
