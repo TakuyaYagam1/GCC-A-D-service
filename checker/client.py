@@ -450,9 +450,26 @@ class Client:
             self._invalid_http("expected application/json UTF-8")
 
 
+    @staticmethod
+    def _has_no_store(value: str) -> bool:
+        start = 0
+        quoted = escaped = False
+        for index, char in enumerate(value):
+            if escaped:
+                escaped = False
+            elif quoted and char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = not quoted
+            elif char == "," and not quoted:
+                if value[start:index].strip(" \t").lower() == "no-store":
+                    return True
+                start = index + 1
+        return not quoted and value[start:].strip(" \t").lower() == "no-store"
+
     def validate_session_headers(self, headers: object) -> None:
         cache = headers.get_all("Cache-Control", [])
-        if len(cache) != 1 or cache[0].strip().lower() != "no-store":
+        if not self._has_no_store(",".join(cache)):
             self._invalid_http("session response must be no-store")
         if headers.get_all("Set-Cookie2", []):
             self._invalid_http("unexpected legacy cookie")

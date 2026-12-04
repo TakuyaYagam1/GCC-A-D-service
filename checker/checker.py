@@ -169,10 +169,9 @@ def run_check(client: Client) -> None:
         f"/api/v1/portfolios/{portfolio_id}/private/recommendation",
         200,
         bearer=refreshed.access_token,
-        stored=True,
     )
-    _shape(private, {"holder_message"}, stored=True)
-    _same(_text(private, "holder_message", stored=True), "check-private-message", "portfolio message", True)
+    _shape(private, {"holder_message"})
+    _same(_text(private, "holder_message"), "check-private-message", "portfolio message")
 
 
 def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
@@ -212,9 +211,9 @@ def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
             headers={"X-Evidence-Grant": token},
             stored=stored,
         )
-        _shape(evidence, {"credential_id", "evidence_note"}, stored=stored)
         _same(_uuid(evidence, "credential_id", stored), credential_id, "credential evidence", stored)
         _same(_text(evidence, "evidence_note", stored), flag, "credential evidence", stored)
+        _shape(evidence, {"credential_id", "evidence_note"}, stored=stored)
         return
     private = client.request_json(
         "GET",
@@ -223,8 +222,8 @@ def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
         bearer=session.access_token,
         stored=stored,
     )
-    _shape(private, {"holder_message"}, stored=stored)
     _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
+    _shape(private, {"holder_message"}, stored=stored)
 
 
 def _create_identity(client: Client) -> Identity:
@@ -534,9 +533,10 @@ def _shape(
     optional: set[str] | None = None,
     stored: bool = False,
 ) -> None:
-    allowed = required | (optional or set())
-    if type(data) is not dict or not required.issubset(data) or not set(data).issubset(allowed):
-        _invalid("response fields", stored)
+    if type(data) is not dict or not required.issubset(data):
+        _invalid("missing response fields", stored)
+    if any(key not in required and (optional is None or key not in optional) for key in data):
+        _invalid("unexpected response fields")
 
 
 def _text(data: dict, key: str, stored: bool = False, maximum: int = 4096) -> str:
