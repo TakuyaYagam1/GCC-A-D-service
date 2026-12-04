@@ -1,14 +1,14 @@
-import { clearSession, getAccessToken, refreshSession, request, saveSession } from "/api.js";
+import { clearSession, logout, postAuth, request, resumeSession, saveSession, sessionSignal } from "/api.js";
 
 const element = (id) => document.getElementById(id);
 const field = (form, name) => String(form.get(name) ?? "").trim();
 const pathValue = (value) => encodeURIComponent(value);
 const viewNames = new Set(Array.from(document.querySelectorAll("[data-view]"), (view) => view.dataset.view));
 
-const state = {
+let state = {
   organizations: [],
-  selectedOrganization: sessionStorage.getItem("skills.organization") || "",
-  view: sessionStorage.getItem("skills.view") || "organizations",
+  selectedOrganization: "",
+  view: "organizations",
   members: [],
   schemas: [],
   issuedCredentials: [],
@@ -27,6 +27,7 @@ const claimTemplate = [
 
 function setNotice(message = "", error = false) {
   const notice = element("notice");
+  if (!notice) return;
   notice.textContent = message;
   notice.hidden = !message;
   notice.classList.toggle("error", error);
@@ -88,17 +89,27 @@ function showView(name) {
   }
 }
 
-function showAuth(message = "") {
+function showAuth() {
+  state = null;
+  element("workspace").replaceChildren();
+  element("workspace-nav").replaceChildren();
+  element("auth-form").reset();
   element("auth-panel").hidden = false;
   element("workspace").hidden = true;
   element("workspace-nav").hidden = true;
   element("logout").hidden = true;
-  element("auth-status").textContent = message;
+  element("auth-status").textContent = "";
   element("auth-status").classList.remove("error");
-  setNotice();
 }
 
+sessionSignal.addEventListener("abort", showAuth);
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
+
 function showWorkspace() {
+  for (const form of document.forms) form.reset();
   element("auth-panel").hidden = true;
   element("workspace").hidden = false;
   element("workspace-nav").hidden = false;
@@ -277,12 +288,6 @@ async function loadOrganizationData() {
   ]);
 }
 
-async function enterWorkspace() {
-  await request("/api/v1/me");
-  showWorkspace();
-  await loadOrganizations();
-}
-
 for (const button of document.querySelectorAll("[data-view-target]")) {
   button.addEventListener("click", () => showView(button.dataset.viewTarget));
 }
@@ -313,22 +318,16 @@ element("auth-form").addEventListener("submit", async (event) => {
     const username = field(form, "username");
     const password = String(form.get("password") ?? "");
     if (authMode === "register") {
-      await request("/api/v1/auth/register", {
-        method: "POST",
-        auth: false,
-        body: { username, password },
-      });
+      await postAuth("register", { username, password });
       element("auth-password").value = "";
       element("auth-toggle").click();
       element("auth-status").textContent = "Account created. Sign in to continue.";
     } else {
-      const session = await request("/api/v1/auth/login", {
-        method: "POST",
-        auth: false,
-        body: { username, password },
-      });
+      const session = await postAuth("login", { username, password });
       saveSession(session);
-      await enterWorkspace();
+      element("auth-form").reset();
+      element("auth-panel").hidden = true;
+      window.location.reload();
     }
   } catch (error) {
     element("auth-status").textContent = error.message || "The request could not be completed.";
@@ -339,12 +338,20 @@ element("auth-form").addEventListener("submit", async (event) => {
 });
 
 bindButton("logout", async () => {
+  const pending = logout();
+  const submit = element("auth-submit");
+  const status = element("auth-status");
+  submit.disabled = true;
+  status.textContent = "Signing out.";
   try {
-    await request("/api/v1/auth/logout", { method: "POST", auth: false, retry: false });
+    await pending;
+    status.textContent = "Signed out.";
   } catch {
+    status.textContent = "Signed out of this tab. The server could not confirm sign-out.";
+    status.classList.add("error");
+  } finally {
+    submit.disabled = false;
   }
-  clearSession();
-  showAuth("Signed out.");
 });
 
 bindButton("org-reload", async () => {
@@ -543,10 +550,15 @@ bindButton("portfolio-preview", async () => {
 
 (async function bootstrap() {
   try {
-    if (!getAccessToken()) await refreshSession();
-    await enterWorkspace();
+    if (!await resumeSession()) {
+      clearSession();
+      return;
+    }
+    state.view = sessionStorage.getItem("skills.view") || "organizations";
+    state.selectedOrganization = sessionStorage.getItem("skills.organization") || "";
+    showWorkspace();
+    await loadOrganizations();
   } catch {
     clearSession();
-    showAuth();
   }
 })();

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/TakuyaYagam1/skills/internal/adapter/workspace"
 	"github.com/TakuyaYagam1/skills/internal/domain"
 	"github.com/google/uuid"
 )
@@ -149,7 +150,15 @@ func (h *Handler) serveConnection(connection net.Conn) {
 }
 
 func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
-	file, err := h.openSample(id)
+	portfolio, err := workspace.OpenPortfolio(filepath.Join(h.root, id.String()))
+
+	if err != nil {
+		return nil, fmt.Errorf("open portfolio: %w", err)
+	}
+
+	defer portfolio.Close()
+
+	file, err := openSample(portfolio)
 
 	if err != nil {
 		return nil, fmt.Errorf("open sample: %w", err)
@@ -181,25 +190,13 @@ func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
 	return json.RawMessage(data), nil
 }
 
-func (h *Handler) openSample(id domain.PortfolioID) (*os.File, error) {
+func openSample(portfolio *os.File) (*os.File, error) {
 	const dirFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
 
-	dir, err := syscall.Open(h.root, dirFlags, 0)
+	dir, err := syscall.Openat(int(portfolio.Fd()), "workspace", dirFlags, 0)
 
 	if err != nil {
 		return nil, err
-	}
-
-	// V2: Pin each directory so a workspace replacement cannot redirect the next lookup.
-	for _, name := range [...]string{id.String(), "workspace"} {
-		next, err := syscall.Openat(dir, name, dirFlags, 0)
-		syscall.Close(dir)
-
-		if err != nil {
-			return nil, err
-		}
-
-		dir = next
 	}
 
 	defer syscall.Close(dir)

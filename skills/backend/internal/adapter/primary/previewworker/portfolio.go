@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/TakuyaYagam1/skills/internal/adapter/workspace"
 	"github.com/TakuyaYagam1/skills/internal/domain"
 	"github.com/google/uuid"
 )
@@ -149,8 +150,15 @@ func (h *Handler) serveConnection(connection net.Conn) {
 }
 
 func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
-	workspace := filepath.Join(h.root, id.String(), "workspace")
-	absoluteWorkspace, err := filepath.Abs(workspace)
+	portfolio, err := workspace.OpenPortfolio(filepath.Join(h.root, id.String()))
+
+	if err != nil {
+		return nil, fmt.Errorf("open portfolio: %w", err)
+	}
+
+	defer portfolio.Close()
+
+	absoluteWorkspace, err := filepath.Abs(filepath.Join(portfolio.Name(), "workspace"))
 
 	if err != nil {
 		return nil, fmt.Errorf("resolve workspace: %w", err)

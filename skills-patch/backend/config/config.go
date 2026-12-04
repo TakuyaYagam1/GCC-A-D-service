@@ -25,14 +25,10 @@ func Load() (Config, error) {
 		return Config{}, errors.New("POSTGRES_DSN is required")
 	}
 
-	portfolioRoot := strings.TrimSpace(os.Getenv("PORTFOLIO_ROOT"))
+	portfolioRoot, err := PortfolioRoot()
 
-	if portfolioRoot == "" {
-		return Config{}, errors.New("PORTFOLIO_ROOT is required")
-	}
-
-	if !filepath.IsAbs(portfolioRoot) {
-		return Config{}, errors.New("PORTFOLIO_ROOT must be an absolute path")
+	if err != nil {
+		return Config{}, err
 	}
 
 	httpAddr := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
@@ -61,4 +57,22 @@ func Load() (Config, error) {
 		ShutdownTimeout:     10 * time.Second,
 		SessionCookieSecure: sessionCookieSecure,
 	}, nil
+}
+
+func PortfolioRoot() (string, error) {
+	path := strings.TrimSpace(os.Getenv("PORTFOLIO_ROOT"))
+
+	if path == "" {
+		return "", errors.New("PORTFOLIO_ROOT is required")
+	}
+
+	if !filepath.IsAbs(path) {
+		return "", errors.New("PORTFOLIO_ROOT must be an absolute path")
+	}
+
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return "", err
+	}
+
+	return filepath.EvalSymlinks(path)
 }

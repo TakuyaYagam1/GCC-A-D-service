@@ -67,7 +67,7 @@ diff --git a/skills/backend/internal/usecase/credential.go b/skills-patch/backen
 diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
 --- a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/secondary/filesystem/portfolio.go
-@@ -403,33 +403,9 @@
+@@ -340,33 +340,9 @@
  				return fmt.Errorf("close archive file %q: %w", header.Name, closeErr)
  			}
  
@@ -107,13 +107,12 @@ diff --git a/skills/backend/internal/adapter/secondary/filesystem/portfolio.go b
 diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
 --- a/skills/backend/internal/adapter/primary/previewworker/portfolio.go
 +++ b/skills-patch/backend/internal/adapter/primary/previewworker/portfolio.go
-@@ -149,32 +149,25 @@
- }
+@@ -158,31 +158,25 @@
  
- func (h *Handler) preview(id domain.PortfolioID) (json.RawMessage, error) {
--	workspace := filepath.Join(h.root, id.String(), "workspace")
--	absoluteWorkspace, err := filepath.Abs(workspace)
-+	file, err := h.openSample(id)
+ 	defer portfolio.Close()
+ 
+-	absoluteWorkspace, err := filepath.Abs(filepath.Join(portfolio.Name(), "workspace"))
++	file, err := openSample(portfolio)
  
  	if err != nil {
 -		return nil, fmt.Errorf("resolve workspace: %w", err)
@@ -149,29 +148,17 @@ diff --git a/skills/backend/internal/adapter/primary/previewworker/portfolio.go 
  	data, err := io.ReadAll(io.LimitReader(file, domain.MaxPortfolioSampleBytes+1))
  
  	if err != nil {
-@@ -188,6 +181,38 @@
+@@ -196,6 +190,26 @@
  	return json.RawMessage(data), nil
  }
  
-+func (h *Handler) openSample(id domain.PortfolioID) (*os.File, error) {
++func openSample(portfolio *os.File) (*os.File, error) {
 +	const dirFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
 +
-+	dir, err := syscall.Open(h.root, dirFlags, 0)
++	dir, err := syscall.Openat(int(portfolio.Fd()), "workspace", dirFlags, 0)
 +
 +	if err != nil {
 +		return nil, err
-+	}
-+
-+	// V2: Pin each directory so a workspace replacement cannot redirect the next lookup.
-+	for _, name := range [...]string{id.String(), "workspace"} {
-+		next, err := syscall.Openat(dir, name, dirFlags, 0)
-+		syscall.Close(dir)
-+
-+		if err != nil {
-+			return nil, err
-+		}
-+
-+		dir = next
 +	}
 +
 +	defer syscall.Close(dir)

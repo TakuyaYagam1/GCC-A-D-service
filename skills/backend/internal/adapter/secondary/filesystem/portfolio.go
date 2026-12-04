@@ -11,8 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
+	"github.com/TakuyaYagam1/skills/internal/adapter/workspace"
 	"github.com/TakuyaYagam1/skills/internal/domain"
 	"github.com/TakuyaYagam1/skills/internal/port/outbound"
 	"github.com/google/uuid"
@@ -32,7 +32,6 @@ type Previewer interface {
 type Store struct {
 	root      string
 	previewer Previewer
-	swapMu    sync.Mutex
 }
 
 func New(root string, previewer Previewer) (*Store, error) {
@@ -205,15 +204,7 @@ func (s *Store) ImportPackage(ctx context.Context, id domain.PortfolioID, archiv
 		return err
 	}
 
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	if err := s.replaceWorkspace(ctx, stage, filepath.Join(portfolioDir, "workspace")); err != nil {
-		return err
-	}
-
-	return nil
+	return workspace.Install(ctx, portfolioDir, stage)
 }
 
 func (s *Store) Preview(ctx context.Context, id domain.PortfolioID) (json.RawMessage, error) {
@@ -240,60 +231,6 @@ func (s *Store) portfolioDirectory(id domain.PortfolioID) (string, error) {
 	}
 
 	return filepath.Join(s.root, id.String()), nil
-}
-
-func (s *Store) replaceWorkspace(ctx context.Context, stage, workspace string) error {
-	s.swapMu.Lock()
-
-	defer s.swapMu.Unlock()
-
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	info, err := os.Lstat(workspace)
-
-	if errors.Is(err, os.ErrNotExist) {
-		if err := os.Rename(stage, workspace); err != nil {
-			return fmt.Errorf("install staged workspace: %w", err)
-		}
-
-		return nil
-	}
-
-	if err != nil {
-		return fmt.Errorf("inspect existing workspace: %w", err)
-	}
-
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return errors.New("existing workspace is not a directory")
-	}
-
-	parent := filepath.Dir(workspace)
-	backup, err := os.MkdirTemp(parent, ".workspace-backup-")
-
-	if err != nil {
-		return fmt.Errorf("reserve workspace backup: %w", err)
-	}
-
-	if err := os.Remove(backup); err != nil {
-		return fmt.Errorf("prepare workspace backup path: %w", err)
-	}
-
-	if err := os.Rename(workspace, backup); err != nil {
-		return fmt.Errorf("stage existing workspace: %w", err)
-	}
-
-	if err := os.Rename(stage, workspace); err != nil {
-		restoreErr := os.Rename(backup, workspace)
-		return errors.Join(fmt.Errorf("install staged workspace: %w", err), wrapIf("restore previous workspace", restoreErr))
-	}
-
-	if err := os.RemoveAll(backup); err != nil {
-		return fmt.Errorf("remove replaced workspace: %w", err)
-	}
-
-	return nil
 }
 
 func extractArchive(ctx context.Context, workspace string, archive io.Reader) error {

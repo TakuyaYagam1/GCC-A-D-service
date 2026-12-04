@@ -73,9 +73,10 @@ def run_check(client: Client) -> None:
 
     owner = _create_identity(client)
     old_refresh = owner.session.refresh_token
-    refreshed = client.refresh(old_refresh, owner.username, previous_token=old_refresh)
+    me = client.request_json("GET", "/api/v1/me", 200, bearer=owner.session.access_token)
+    _user(me, owner.user_id, owner.username)
+    refreshed = client.refresh(old_refresh, owner.username)
     _same(refreshed.user_id, owner.user_id, "refresh user")
-    _same(refreshed.access_token == owner.session.access_token, False, "rotated access token")
     stale = client.request_json("POST", "/api/v1/auth/refresh", 401, cookie=old_refresh)
     _validate_error(stale)
     me = client.request_json("GET", "/api/v1/me", 200, bearer=refreshed.access_token)

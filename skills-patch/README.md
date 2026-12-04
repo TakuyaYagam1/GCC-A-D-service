@@ -16,6 +16,6 @@ Evidence grants now accept only proofs from the target credential. Each proof mu
 
 New packages accept only directories and regular files. Preview checks the file it actually opens, so the same link policy applies to workspaces already on disk. A valid portfolio does not need to be reimported after upgrading.
 
-- [Reject links during import](backend/internal/adapter/secondary/filesystem/portfolio.go#L406-L408)
-- [Open the saved sample without following links](backend/internal/adapter/primary/previewworker/portfolio.go#L184-L213)
-- [Require a regular file with one hard link before reading](backend/internal/adapter/primary/previewworker/portfolio.go#L151-L169)
+- [Reject links during import](backend/internal/adapter/secondary/filesystem/portfolio.go#L343-L345)
+- [Open the saved sample without following links](backend/internal/adapter/primary/previewworker/portfolio.go#L193-L211)
+- [Require a regular file with one hard link before reading](backend/internal/adapter/primary/previewworker/portfolio.go#L169-L178)

@@ -78,7 +78,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001
     healthcheck:
-      test: ["CMD", "test", "-S", "/var/lib/skills/portfolio/preview.sock"]
+      test: ["CMD-SHELL", "test -S \"$${PORTFOLIO_ROOT}/preview.sock\""]
       interval: 3s
       timeout: 1s
       retries: 20

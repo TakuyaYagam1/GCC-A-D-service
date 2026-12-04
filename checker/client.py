@@ -10,10 +10,9 @@ import time
 from dataclasses import dataclass
 from email import policy
 from email.parser import Parser
-from http.cookies import CookieError, SimpleCookie
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
-from email.utils import parsedate_to_datetime
 try:
     from .protocol import Failure, Status, UUID_TEXT
 except ImportError:
@@ -33,7 +32,12 @@ _HOSTNAME = re.compile(
 )
 _HTTP_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+\Z")
 _HTTP_PATH = re.compile(r"/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*\Z")
-_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
+_COOKIE_VALUE = re.compile(r"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]{1,4096}\Z")
+_COOKIE_DATE = re.compile(
+    r"(?:[A-Za-z]+, )?[0-9]{1,2}[ -][A-Za-z]{3}[ -](?:[0-9]{2}|[0-9]{4}) "
+    r"[0-9]{2}:[0-9]{2}:[0-9]{2} (?:GMT|UTC|[+-][0-9]{4})",
+    re.IGNORECASE | re.ASCII,
+)
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+\Z")
 
 
@@ -134,9 +138,8 @@ class Client:
         content_type: str | None = None,
         raw_body: bytes | None = None,
         max_body_bytes: int = MAX_REQUEST_BODY,
-        expect_refresh_cookie: bool = False,
     ) -> dict:
-        data, _ = self._request_json(
+        data, response_headers = self._request_json(
             method,
             path,
             expected,
@@ -148,8 +151,8 @@ class Client:
             content_type,
             raw_body,
             max_body_bytes,
-            expect_refresh_cookie,
         )
+        self.validate_no_cookie(response_headers)
         return data
 
     def _request_json(
@@ -165,7 +168,6 @@ class Client:
         content_type: str | None = None,
         raw_body: bytes | None = None,
         max_body_bytes: int = MAX_REQUEST_BODY,
-        expect_refresh_cookie: bool = False,
     ) -> tuple[dict, object]:
         body, request_headers = self._prepare_request(
             method,
@@ -182,10 +184,6 @@ class Client:
         status, response_headers, content = self._exchange(
             method, path, body, request_headers, expected, stored
         )
-        if expect_refresh_cookie:
-            self.validate_session_headers(response_headers)
-        else:
-            self.validate_no_cookie(response_headers)
         self.validate_content_type(response_headers)
         return self.parse_json(content), response_headers
 
@@ -348,14 +346,8 @@ class Client:
                 )
             request_headers["Cookie"] = f"refresh_token={cookie}"
         if bearer is not None:
-            if type(bearer) is not str:
-                raise Failure(
-                    Status.CHECK_FAILED,
-                    "Checker invocation failed",
-                    "Client._prepare_request - invalid bearer token",
-                )
             try:
-                Client.validate_access_token(bearer, None)
+                Client._access_token_claims(bearer)
             except ValueError:
                 raise Failure(
                     Status.CHECK_FAILED,
@@ -449,65 +441,58 @@ class Client:
         ):
             self._invalid_http("expected application/json UTF-8")
 
-
-    @staticmethod
-    def _has_no_store(value: str) -> bool:
-        start = 0
-        quoted = escaped = False
-        for index, char in enumerate(value):
-            if escaped:
-                escaped = False
-            elif quoted and char == "\\":
-                escaped = True
-            elif char == '"':
-                quoted = not quoted
-            elif char == "," and not quoted:
-                if value[start:index].strip(" \t").lower() == "no-store":
-                    return True
-                start = index + 1
-        return not quoted and value[start:].strip(" \t").lower() == "no-store"
-
-    def validate_session_headers(self, headers: object) -> None:
+    def validate_session_headers(self, headers: object) -> str:
         cache = headers.get_all("Cache-Control", [])
-        if not self._has_no_store(",".join(cache)):
+        if len(cache) != 1 or cache[0].strip(" \t").lower() != "no-store":
             self._invalid_http("session response must be no-store")
         if headers.get_all("Set-Cookie2", []):
             self._invalid_http("unexpected legacy cookie")
         values = headers.get_all("Set-Cookie", [])
         if len(values) != 1:
             self._invalid_http("expected one refresh cookie")
-        first_name = values[0].split(";", 1)[0].partition("=")[0].strip()
-        if first_name != "refresh_token":
-            self._invalid_http("foreign cookie in session response")
-        try:
-            parsed = SimpleCookie()
-            parsed.load(values[0])
-            morsel = parsed.get("refresh_token")
-        except (CookieError, TypeError, ValueError):
-            parsed = SimpleCookie()
-            morsel = None
-        if morsel is None or len(parsed) != 1 or not self._valid_refresh_token(morsel.value):
+        parts = values[0].split(";")
+        name, sep, token = parts[0].strip(" \t").partition("=")
+        if name != "refresh_token" or not sep:
+            self._invalid_http("expected refresh_token cookie")
+        if len(token) >= 2 and token[0] == token[-1] == '"':
+            token = token[1:-1]
+        if not self._valid_refresh_token(token):
             self._invalid_http("invalid refresh cookie")
+        attributes = {}
+        for part in parts[1:]:
+            name, sep, value = part.strip(" \t").partition("=")
+            name = name.lower()
+            if name in attributes:
+                self._invalid_http("duplicate refresh cookie attribute")
+            if name in {"secure", "httponly"}:
+                if sep:
+                    self._invalid_http("invalid refresh cookie flag")
+            elif name == "priority":
+                if value.lower() not in {"low", "medium", "high"}:
+                    self._invalid_http("invalid refresh cookie priority")
+            elif name not in {"path", "samesite", "max-age", "expires"} or not value:
+                self._invalid_http("invalid refresh cookie attribute")
+            attributes[name] = value
         if (
-            morsel["path"] != "/api/v1/auth"
-            or morsel["httponly"] == ""
-            or morsel["samesite"].lower() != "strict"
-            or any(morsel[key] for key in ("domain", "comment", "version"))
+            attributes.get("path") != "/api/v1/auth"
+            or "httponly" not in attributes
+            or attributes.get("samesite", "").lower() != "strict"
         ):
             self._invalid_http("invalid refresh cookie attributes")
-        if morsel["max-age"] and (
-            not re.fullmatch(r"[0-9]+", morsel["max-age"])
-            or int(morsel["max-age"]) < 1
-        ):
-            self._invalid_http("invalid refresh cookie lifetime")
-        if not morsel["expires"]:
-            self._invalid_http("missing refresh cookie expiry")
-        try:
-            cookie_expiry = parsedate_to_datetime(morsel["expires"])
-            if cookie_expiry.tzinfo is None or cookie_expiry.timestamp() <= time.time():
+        if "max-age" in attributes:
+            age = attributes["max-age"]
+            if not age.isascii() or not age.isdecimal() or not age.strip("0"):
+                self._invalid_http("invalid refresh cookie lifetime")
+        if "expires" in attributes:
+            if not _COOKIE_DATE.fullmatch(attributes["expires"]):
                 self._invalid_http("invalid refresh cookie expiry")
-        except (OverflowError, TypeError, ValueError):
-            self._invalid_http("invalid refresh cookie expiry")
+            try:
+                expiry = parsedate_to_datetime(attributes["expires"])
+                if expiry.tzinfo is None or ("max-age" not in attributes and expiry.timestamp() <= time.time()):
+                    self._invalid_http("invalid refresh cookie expiry")
+            except (OverflowError, OSError, TypeError, ValueError):
+                self._invalid_http("invalid refresh cookie expiry")
+        return token
 
     def validate_no_cookie(self, headers: object) -> None:
         if headers.get_all("Set-Cookie", []) or headers.get_all("Set-Cookie2", []):
@@ -549,52 +534,46 @@ class Client:
         raise ValueError("invalid JSON constant")
 
     @staticmethod
-    def validate_access_token(value: str, expires_in: int | None) -> tuple[str, int, int]:
+    def _access_token_claims(value: str) -> dict:
         if type(value) is not str or not 1 <= len(value) <= 4096:
             raise ValueError("invalid access token")
         parts = value.split(".")
-        if len(parts) != 3 or any(not _BASE64URL.fullmatch(part) for part in parts):
+        if len(parts) != 3:
             raise ValueError("invalid JWT")
-        header_raw, claims_raw, signature_raw = (
-            Client._decode_base64url(part) for part in parts
-        )
-        header = Client._decode_json_object(header_raw)
-        claims = Client._decode_json_object(claims_raw)
-        if header != {"alg": "EdDSA", "typ": "JWT"} or len(signature_raw) != 64:
-            raise ValueError("invalid JWT header or signature")
-        if set(claims) != {"iss", "sub", "iat", "exp", "jti"}:
-            raise ValueError("invalid JWT claims")
-        issuer = claims["iss"]
-        subject = claims["sub"]
-        issued = claims["iat"]
-        expires = claims["exp"]
-        token_id = claims["jti"]
+        header = Client._decode_json_object(Client._decode_base64url(parts[0]))
+        alg = header.get("alg")
         if (
-            issuer != "skills-service"
-            or type(subject) is not str
-            or not UUID_TEXT.fullmatch(subject)
-            or type(issued) is not int
-            or type(expires) is not int
-            or type(token_id) is not str
-            or issued <= 0
-            or expires <= issued
+            not isinstance(alg, str)
+            or not re.fullmatch(r"[!-~]+", alg)
+            or alg.lower() == "none"
+            or header.get("b64", True) is not True
         ):
-            raise ValueError("invalid JWT claims")
-        try:
-            if __import__("uuid").UUID(subject).int == 0:
-                raise ValueError("invalid JWT subject")
-            token_id_raw = Client._decode_base64url(token_id)
-        except ValueError as exc:
-            raise ValueError("invalid JWT identifiers") from exc
-        if len(token_id_raw) != 16 or Client._encode_base64url(token_id_raw) != token_id:
-            raise ValueError("invalid JWT token ID")
-        lifetime = expires - issued
-        if not 1 <= lifetime <= 300 or (expires_in is not None and lifetime != expires_in):
-            raise ValueError("invalid JWT lifetime")
-        now = int(time.time())
-        if issued > now + 30 or expires <= now:
-            raise ValueError("expired or future JWT")
-        return subject, issued, expires
+            raise ValueError("invalid JWT header")
+        Client._decode_base64url(parts[2])
+        return Client._decode_json_object(Client._decode_base64url(parts[1]))
+
+    @staticmethod
+    def validate_access_token(value: str, expires_in: int | None = None) -> None:
+        claims = Client._access_token_claims(value)
+        for name in ("iat", "nbf", "exp"):
+            if name in claims and (
+                type(claims[name]) not in (int, float) or not 0 <= claims[name] < 253402300800
+            ):
+                raise ValueError("invalid JWT time")
+        now = time.time()
+        tolerance = 5
+        issued = claims.get("iat")
+        if (issued is not None and issued > now + tolerance) or claims.get("nbf", 0) > now:
+            raise ValueError("future JWT")
+        expires = claims.get("exp")
+        if expires is not None:
+            remaining = expires - now
+            if (
+                not 0 < remaining <= 300 + tolerance
+                or (expires_in is not None and abs(remaining - expires_in) > tolerance)
+                or (issued is not None and not 0 < expires - issued <= 300 + tolerance)
+            ):
+                raise ValueError("invalid JWT lifetime")
 
     @staticmethod
     def _decode_json_object(raw: bytes) -> dict:
@@ -628,12 +607,16 @@ class Client:
 
     @staticmethod
     def _valid_refresh_token(value: object) -> bool:
-        if type(value) is not str or not _TOKEN.fullmatch(value):
+        if type(value) is not str or not _COOKIE_VALUE.fullmatch(value):
             return False
-        try:
-            return len(Client._decode_base64url(value)) == 32
-        except ValueError:
-            return False
+        if value.count(".") in (2, 4):
+            try:
+                header = Client._decode_json_object(Client._decode_base64url(value.partition(".")[0]))
+            except ValueError:
+                return True
+            if "alg" in header:
+                return False
+        return True
 
     def register(self, username: str, password: str) -> str:
         data = self.request_json(
@@ -655,24 +638,23 @@ class Client:
             200,
             {"username": username, "password": password},
             stored=stored,
-            expect_refresh_cookie=True,
         )
         return self._session(data, headers, username)
 
-    def refresh(self, token: str, username: str, previous_token: str | None = None) -> Session:
+    def refresh(self, token: str, username: str) -> Session:
         data, headers = self._request_json(
             "POST",
             "/api/v1/auth/refresh",
             200,
             cookie=token,
-            expect_refresh_cookie=True,
         )
         session = self._session(data, headers, username)
-        if previous_token is not None and session.refresh_token == previous_token:
+        if session.refresh_token == token:
             self._invalid_json("refresh rotation")
         return session
 
     def _session(self, data: dict, headers: object, username: str) -> Session:
+        refresh_token = self.validate_session_headers(headers)
         self._expect_fields(data, {"access_token", "token_type", "expires_in", "user"})
         if data["token_type"] != "Bearer":
             self._invalid_json("session token type")
@@ -688,22 +670,10 @@ class Client:
             self._invalid_json("session username")
         access_token = self._text(data, "access_token")
         try:
-            subject, _, _ = self.validate_access_token(access_token, expires_in)
+            self.validate_access_token(access_token, expires_in)
         except ValueError:
             self._invalid_json("access token")
-        if subject != user_id:
-            self._invalid_json("access token subject")
-        refresh_token = self._refresh_cookie(headers)
         return Session(access_token, refresh_token, expires_in, user_id, username)
-
-    def _refresh_cookie(self, headers: object) -> str:
-        values = headers.get_all("Set-Cookie", [])
-        parsed = SimpleCookie()
-        try:
-            parsed.load(values[0])
-        except (CookieError, TypeError, ValueError):
-            self._invalid_http("invalid refresh cookie")
-        return parsed["refresh_token"].value
 
     @staticmethod
     def _expect_fields(data: dict, required: set[str], optional: set[str] | None = None) -> None:

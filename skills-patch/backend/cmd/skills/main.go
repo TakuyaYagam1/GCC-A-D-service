@@ -69,25 +69,19 @@ func run(ctx context.Context, args []string) error {
 }
 
 func runPreviewWorker(ctx context.Context) error {
-	root := os.Getenv("PORTFOLIO_ROOT")
-
-	if root == "" {
-		return errors.New("PORTFOLIO_ROOT is required")
-	}
-
-	absoluteRoot, err := filepath.Abs(root)
-
-	if err != nil {
-		return fmt.Errorf("resolve portfolio root: %w", err)
-	}
-
-	handler, err := previewworker.NewHandler(absoluteRoot, previewRequestTimeout)
+	root, err := config.PortfolioRoot()
 
 	if err != nil {
 		return err
 	}
 
-	listener, err := previewworker.Listen(filepath.Join(absoluteRoot, previewworker.SocketName))
+	handler, err := previewworker.NewHandler(root, previewRequestTimeout)
+
+	if err != nil {
+		return err
+	}
+
+	listener, err := previewworker.Listen(filepath.Join(root, previewworker.SocketName))
 
 	if err != nil {
 		return err
