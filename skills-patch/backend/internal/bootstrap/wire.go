@@ -12,7 +12,6 @@ import (
 	"github.com/TakuyaYagam1/skills/config"
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/middleware"
 	httpv1 "github.com/TakuyaYagam1/skills/internal/adapter/primary/http/v1"
-	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/bls"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/filesystem"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/password"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/postgres"
@@ -29,10 +28,7 @@ var appSet = wire.NewSet(
 	postgres.NewOrganizationStore,
 	postgres.NewCredentialStore,
 	postgres.NewPortfolioStore,
-	postgres.NewFederationStore,
-	postgres.NewVaultStore,
 	password.New,
-	bls.New,
 	provideClock,
 	provideTokens,
 	provideAuth,
@@ -41,8 +37,6 @@ var appSet = wire.NewSet(
 	providePreviewClient,
 	providePortfolioFiles,
 	usecase.NewPortfolio,
-	usecase.NewFederation,
-	usecase.NewVault,
 	provideHandler,
 	provideSecurity,
 	httpv1.NewServer,
@@ -58,10 +52,6 @@ var appSet = wire.NewSet(
 	wire.Bind(new(outbound.EvidenceGrantStore), new(*postgres.CredentialStore)),
 	wire.Bind(new(outbound.PortfolioRepository), new(*postgres.PortfolioStore)),
 	wire.Bind(new(outbound.PortfolioFiles), new(*filesystem.Store)),
-	wire.Bind(new(outbound.FederationRepository), new(*postgres.FederationStore)),
-	wire.Bind(new(outbound.BLS), new(*bls.Adapter)),
-	wire.Bind(new(outbound.VaultRepository), new(*postgres.VaultStore)),
-	wire.Bind(new(outbound.CapsuleAuthorityKeyStore), new(*postgres.VaultStore)),
 	wire.Bind(new(outbound.PasswordHasher), new(*password.Hasher)),
 )
 
@@ -108,14 +98,10 @@ func provideHandler(
 	organizations *usecase.Organization,
 	credential *usecase.Credential,
 	portfolio *usecase.Portfolio,
-	federation *usecase.Federation,
-	vault *usecase.Vault,
 ) *httpv1.Handler {
 	return httpv1.NewHandler(auth, organizations, httpv1.FeatureSet{
 		Credential: credential,
 		Portfolio:  portfolio,
-		Federation: federation,
-		Vault:      vault,
 	}, cfg.SessionCookieSecure)
 }
 
@@ -123,15 +109,12 @@ func provideSecurity(auth *usecase.Auth) *middleware.SecurityHandler {
 	return middleware.NewSecurityHandler(auth)
 }
 
-func provideInitializer(auth *usecase.Auth, credential *usecase.Credential, vault *usecase.Vault) func(context.Context) error {
+func provideInitializer(auth *usecase.Auth, credential *usecase.Credential) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if err := auth.Initialize(ctx); err != nil {
 			return err
 		}
-		if err := credential.Initialize(ctx); err != nil {
-			return err
-		}
-		return vault.Initialize(ctx)
+		return credential.Initialize(ctx)
 	}
 }
 

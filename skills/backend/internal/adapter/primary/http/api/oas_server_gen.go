@@ -14,36 +14,18 @@ type Handler interface {
 	//
 	// POST /api/v1/invitations/accept
 	AcceptInvitation(ctx context.Context, req *AcceptInvitationRequest) (*OrganizationMembership, error)
-	// ApprovePeerRequest implements approvePeerRequest operation.
-	//
-	// Approve a peer request with the peer key.
-	//
-	// POST /api/v1/peer-requests/{request_id}/approvals
-	ApprovePeerRequest(ctx context.Context, req *ApprovePeerRequest, params ApprovePeerRequestParams) (*PeerRequest, error)
 	// CreateInvitation implements createInvitation operation.
 	//
 	// Requires owner membership; invitation roles are limited to issuer and member.
 	//
 	// POST /api/v1/organizations/{organization_id}/invitations
 	CreateInvitation(ctx context.Context, req *CreateInvitationRequest, params CreateInvitationParams) (*Invitation, error)
-	// CreateManagedFederationKey implements createManagedFederationKey operation.
-	//
-	// Requires organization owner membership; private signing material remains inside the service.
-	//
-	// POST /api/v1/organizations/{organization_id}/federation-keys/managed
-	CreateManagedFederationKey(ctx context.Context, params CreateManagedFederationKeyParams) (*FederationKey, error)
 	// CreateOrganization implements createOrganization operation.
 	//
 	// Create an organization.
 	//
 	// POST /api/v1/organizations
 	CreateOrganization(ctx context.Context, req *CreateOrganizationRequest) (*Organization, error)
-	// CreatePeerRequest implements createPeerRequest operation.
-	//
-	// Request federation with a peer organization.
-	//
-	// POST /api/v1/organizations/{organization_id}/peer-requests
-	CreatePeerRequest(ctx context.Context, req *CreatePeerRequest, params CreatePeerRequestParams) (*PeerRequest, error)
 	// CreatePortfolio implements createPortfolio operation.
 	//
 	// Create an empty portfolio.
@@ -56,19 +38,6 @@ type Handler interface {
 	//
 	// POST /api/v1/organizations/{organization_id}/qualification-schemas
 	CreateQualificationSchema(ctx context.Context, req *CreateQualificationSchemaRequest, params CreateQualificationSchemaParams) (*QualificationSchema, error)
-	// CreateRecoveryCapsule implements createRecoveryCapsule operation.
-	//
-	// Requires organization owner membership; capsule grants are constrained to one record and a named
-	// delegate.
-	//
-	// POST /api/v1/vault-records/{record_id}/capsules
-	CreateRecoveryCapsule(ctx context.Context, req *CreateRecoveryCapsuleRequest, params CreateRecoveryCapsuleParams) (*RecoveryCapsule, error)
-	// CreateVaultRecord implements createVaultRecord operation.
-	//
-	// Requires organization owner membership; the audit phrase is private record data.
-	//
-	// POST /api/v1/organizations/{organization_id}/vault-records
-	CreateVaultRecord(ctx context.Context, req *CreateVaultRecordRequest, params CreateVaultRecordParams) (*VaultRecord, error)
 	// ExchangeEvidenceGrant implements exchangeEvidenceGrant operation.
 	//
 	// The grant is bound to the authenticated holder and this credential; it cannot authorize another
@@ -106,12 +75,6 @@ type Handler interface {
 	//
 	// GET /api/v1/organizations/{organization_id}
 	GetOrganization(ctx context.Context, params GetOrganizationParams) (*Organization, error)
-	// GetOrganizationFederationKey implements getOrganizationFederationKey operation.
-	//
-	// Returns public key material only.
-	//
-	// GET /api/v1/organizations/{organization_id}/federation-key
-	GetOrganizationFederationKey(ctx context.Context, params GetOrganizationFederationKeyParams) (*FederationKey, error)
 	// GetPortfolio implements getPortfolio operation.
 	//
 	// Read portfolio metadata.
@@ -130,24 +93,6 @@ type Handler interface {
 	//
 	// GET /api/v1/qualification-schemas/{schema_id}
 	GetQualificationSchema(ctx context.Context, params GetQualificationSchemaParams) (*QualificationSchema, error)
-	// GetVaultRecord implements getVaultRecord operation.
-	//
-	// Read vault record metadata.
-	//
-	// GET /api/v1/vault-records/{record_id}
-	GetVaultRecord(ctx context.Context, params GetVaultRecordParams) (*VaultRecord, error)
-	// ImportFederationKey implements importFederationKey operation.
-	//
-	// Requires organization owner membership; only validated public key material is accepted.
-	//
-	// POST /api/v1/organizations/{organization_id}/federation-keys/import
-	ImportFederationKey(ctx context.Context, req *ImportFederationKeyRequest, params ImportFederationKeyParams) (*FederationKey, error)
-	// ImportPeerRelation implements importPeerRelation operation.
-	//
-	// Requires organization owner membership and a valid peer approval.
-	//
-	// POST /api/v1/organizations/{organization_id}/federation-edges/import
-	ImportPeerRelation(ctx context.Context, req *ImportPeerRelationRequest, params ImportPeerRelationParams) (*FederationEdge, error)
 	// ImportPortfolioPackage implements importPortfolioPackage operation.
 	//
 	// Accepts one TAR archive. Archive size is at most 1 MiB; extracted total is at most 2 MiB; at most 32
@@ -161,18 +106,6 @@ type Handler interface {
 	//
 	// POST /api/v1/organizations/{organization_id}/credentials
 	IssueCredential(ctx context.Context, req *IssueCredentialRequest, params IssueCredentialParams) (*Credential, error)
-	// ListFederationEdges implements listFederationEdges operation.
-	//
-	// List federation edges.
-	//
-	// GET /api/v1/organizations/{organization_id}/federation-edges
-	ListFederationEdges(ctx context.Context, params ListFederationEdgesParams) (*FederationEdgeList, error)
-	// ListFederationPeers implements listFederationPeers operation.
-	//
-	// List named federation peers.
-	//
-	// GET /api/v1/organizations/{organization_id}/federation-peers
-	ListFederationPeers(ctx context.Context, params ListFederationPeersParams) (*FederationPeerList, error)
 	// ListHeldCredentials implements listHeldCredentials operation.
 	//
 	// List credentials held by the current user.
@@ -197,12 +130,6 @@ type Handler interface {
 	//
 	// GET /api/v1/organizations
 	ListOrganizations(ctx context.Context, params ListOrganizationsParams) (*OrganizationList, error)
-	// ListPeerRequests implements listPeerRequests operation.
-	//
-	// List federation requests involving an organization.
-	//
-	// GET /api/v1/organizations/{organization_id}/peer-requests
-	ListPeerRequests(ctx context.Context, params ListPeerRequestsParams) (*PeerRequestSummaryList, error)
 	// ListPortfolios implements listPortfolios operation.
 	//
 	// List portfolios owned by the current user.
@@ -215,12 +142,6 @@ type Handler interface {
 	//
 	// GET /api/v1/organizations/{organization_id}/qualification-schemas
 	ListQualificationSchemas(ctx context.Context, params ListQualificationSchemasParams) (*QualificationSchemaList, error)
-	// ListVaultRecords implements listVaultRecords operation.
-	//
-	// List recovery records for an organization.
-	//
-	// GET /api/v1/organizations/{organization_id}/vault-records
-	ListVaultRecords(ctx context.Context, params ListVaultRecordsParams) (*VaultRecordSummaryList, error)
 	// LoginUser implements loginUser operation.
 	//
 	// Returns a short-lived access JWT in JSON and sets only an opaque refresh token cookie.
@@ -239,12 +160,6 @@ type Handler interface {
 	//
 	// POST /api/v1/portfolios/{portfolio_id}/preview
 	PreviewPortfolioPackage(ctx context.Context, params PreviewPortfolioPackageParams) (*PortfolioPreview, error)
-	// PromotePeerToRecovery implements promotePeerToRecovery operation.
-	//
-	// Requires organization owner membership and an existing approved federation edge.
-	//
-	// POST /api/v1/organizations/{organization_id}/federation-edges/{delegate_organization_id}/recovery
-	PromotePeerToRecovery(ctx context.Context, params PromotePeerToRecoveryParams) error
 	// ReadCredentialEvidence implements readCredentialEvidence operation.
 	//
 	// Requires the same authenticated holder and a valid short-lived grant for this credential; no bulk
@@ -258,12 +173,6 @@ type Handler interface {
 	//
 	// GET /api/v1/portfolios/{portfolio_id}/private/recommendation
 	ReadPortfolioPrivate(ctx context.Context, params ReadPortfolioPrivateParams) (*PortfolioPrivate, error)
-	// RecoverVaultRecord implements recoverVaultRecord operation.
-	//
-	// Recover one vault record with a signed capsule.
-	//
-	// POST /api/v1/vault-records/{record_id}/recover
-	RecoverVaultRecord(ctx context.Context, req *RecoverVaultRecordRequest, params RecoverVaultRecordParams) (*RecoveredVaultRecord, error)
 	// RefreshSession implements refreshSession operation.
 	//
 	// Accepts an opaque refresh token cookie and rotates it; the returned access JWT is JSON-only.
@@ -282,12 +191,6 @@ type Handler interface {
 	//
 	// GET /api/v1/users/resolve
 	ResolveUser(ctx context.Context, params ResolveUserParams) (*User, error)
-	// SearchOrganizationDirectory implements searchOrganizationDirectory operation.
-	//
-	// Search organizations by name.
-	//
-	// GET /api/v1/organizations/directory
-	SearchOrganizationDirectory(ctx context.Context, params SearchOrganizationDirectoryParams) (*OrganizationDirectoryList, error)
 	// UpdateMemberRole implements updateMemberRole operation.
 	//
 	// Requires organization owner membership; owner role cannot be granted through this operation.

@@ -52,43 +52,10 @@ type EvidenceGrant struct {
 	ConsumedAt   pgtype.Timestamptz `json:"consumed_at"`
 }
 
-type FederationEdge struct {
-	OwnerOrganizationID    uuid.UUID          `json:"owner_organization_id"`
-	DelegateOrganizationID uuid.UUID          `json:"delegate_organization_id"`
-	RequestID              uuid.UUID          `json:"request_id"`
-	Kind                   string             `json:"kind"`
-	CreatedAt              pgtype.Timestamptz `json:"created_at"`
-}
-
-type FederationPeerApproval struct {
-	RequestID                 uuid.UUID          `json:"request_id"`
-	ParticipantOrganizationID uuid.UUID          `json:"participant_organization_id"`
-	Signature                 []byte             `json:"signature"`
-	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
-}
-
-type FederationPeerRequest struct {
-	ID                     uuid.UUID          `json:"id"`
-	OwnerOrganizationID    uuid.UUID          `json:"owner_organization_id"`
-	DelegateOrganizationID uuid.UUID          `json:"delegate_organization_id"`
-	Status                 string             `json:"status"`
-	CreatedAt              pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
-}
-
 type Organization struct {
 	ID        uuid.UUID          `json:"id"`
 	Name      string             `json:"name"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-type OrganizationFederationKey struct {
-	OrganizationID uuid.UUID          `json:"organization_id"`
-	KeyID          string             `json:"key_id"`
-	PublicKey      []byte             `json:"public_key"`
-	PrivateKey     []byte             `json:"private_key"`
-	IsManaged      bool               `json:"is_managed"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
 type OrganizationInvitation struct {
@@ -139,19 +106,4 @@ type User struct {
 	Username     string             `json:"username"`
 	PasswordHash string             `json:"password_hash"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-}
-
-type VaultCapsuleAuthorityKey struct {
-	Singleton  bool               `json:"singleton"`
-	PrivateKey []byte             `json:"private_key"`
-	PublicKey  []byte             `json:"public_key"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-}
-
-type VaultRecord struct {
-	ID             uuid.UUID          `json:"id"`
-	OrganizationID uuid.UUID          `json:"organization_id"`
-	SchemaID       uuid.UUID          `json:"schema_id"`
-	AuditPhrase    string             `json:"audit_phrase"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }

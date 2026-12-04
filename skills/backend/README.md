@@ -10,4 +10,4 @@ Clean Architecture (Hexagonal Monolith)
 - **Usecase** implements application and access-control logic
 - **Domain** defines entities, invariants, value types, and errors
 - **Port** defines storage and external-service interfaces
-- **Adapter** integrates PostgreSQL, filesystem storage, Unix sockets, BLS, and HTTP
+- **Adapter** integrates PostgreSQL, filesystem storage, Unix sockets, and HTTP

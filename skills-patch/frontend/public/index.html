@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="Manage qualifications, credentials, portfolios, federation, and recovery records.">
+    <meta name="description" content="Manage qualifications, credentials, and portfolios.">
     <title>Skills Service</title>
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/main.js"></script>
@@ -16,8 +16,6 @@
         <button type="button" data-view-target="qualifications">Qualifications</button>
         <button type="button" data-view-target="credentials">Credentials</button>
         <button type="button" data-view-target="portfolios">Portfolios</button>
-        <button type="button" data-view-target="federation">Federation</button>
-        <button type="button" data-view-target="recovery">Recovery</button>
       </nav>
       <div class="account">
         <button class="quiet" id="logout" type="button" hidden>Sign out</button>
@@ -28,7 +26,7 @@
       <section id="auth-panel" class="panel auth-panel" hidden>
         <p class="eyebrow">Skills exchange</p>
         <h1 id="auth-heading">Sign in</h1>
-        <p id="auth-help">Use your account to manage credentials, portfolios, and recovery.</p>
+        <p id="auth-help">Use your account to manage credentials and portfolios.</p>
         <form id="auth-form" class="form-stack">
           <label>Username
             <input id="auth-username" name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" autocomplete="username" required>
@@ -171,12 +169,6 @@
                       <option value="organization">Organization</option>
                     </select>
                   </label>
-                  <label>Evidence policy
-                    <select name="evidence_policy">
-                      <option value="holder">Holder access</option>
-                      <option value="federated">Federated access</option>
-                    </select>
-                  </label>
                   <label>Private evidence
                     <input name="evidence_note" maxlength="4096" autocomplete="off" required>
                   </label>
@@ -267,126 +259,6 @@
               </form>
               <p id="portfolio-access-result" class="result" hidden></p>
             </div>
-          </article>
-        </section>
-
-        <section class="view-stage" data-view="federation" hidden>
-          <article class="panel domain-panel">
-            <div class="panel-head"><h2>Federation</h2><span>PEERS</span></div>
-            <fieldset data-owner>
-              <div class="actions">
-                <button id="key-create" type="button">Create managed key</button>
-                <button id="key-read" class="secondary" type="button">Read public key</button>
-              </div>
-              <form id="peer-search-form" class="form-stack">
-                <label>Peer organization name
-                  <input name="query" maxlength="128" autocomplete="off" required>
-                </label>
-                <button type="submit">Search organizations</button>
-              </form>
-              <form id="peer-create-form" class="form-stack">
-                <label>Peer organization
-                  <select id="peer-directory" name="peer_organization_id" required>
-                    <option value="">Search by name first</option>
-                  </select>
-                </label>
-                <button type="submit">Request federation</button>
-              </form>
-              <p id="peer-result" class="result" hidden></p>
-
-              <div class="subpanel">
-                <div class="catalog-row">
-                  <label>Pending request
-                    <select id="peer-request-select">
-                      <option value="">No requests available</option>
-                    </select>
-                  </label>
-                  <button id="federation-reload" class="secondary" type="button">Refresh</button>
-                </div>
-                <button id="peer-approve" type="button">Approve selected request</button>
-              </div>
-
-              <div class="subpanel">
-                <label>Federation peer
-                  <select id="federation-peer-select">
-                    <option value="">No federation peers</option>
-                  </select>
-                </label>
-                <button id="peer-promote" type="button">Enable recovery</button>
-              </div>
-            </fieldset>
-
-            <details class="advanced">
-              <summary>Advanced federation import</summary>
-              <fieldset data-owner>
-                <form id="key-import-form" class="form-stack">
-                  <label>Key name<input name="key_id" maxlength="128" required></label>
-                  <label>Public key<input name="public_key" maxlength="512" required></label>
-                  <label>Proof of possession<input name="proof_of_possession" maxlength="512" required></label>
-                  <button type="submit">Import public key</button>
-                </form>
-                <form id="edge-import-form" class="form-stack">
-                  <label>Peer organization
-                    <select id="edge-import-peer" name="peer_organization_id" required></select>
-                  </label>
-                  <label>Approval signature<input name="signature" maxlength="512" required></label>
-                  <button type="submit">Import peer relation</button>
-                </form>
-              </fieldset>
-            </details>
-          </article>
-        </section>
-
-        <section class="view-stage" data-view="recovery" hidden>
-          <article class="panel domain-panel">
-            <div class="panel-head"><h2>Recovery</h2><span>RECORDS</span></div>
-            <fieldset data-owner>
-              <form id="vault-create-form" class="form-stack">
-                <h3>Create recovery record</h3>
-                <label>Qualification
-                  <select id="vault-schema" name="schema_id" required>
-                    <option value="">Select qualification</option>
-                  </select>
-                </label>
-                <label>Private audit phrase
-                  <input name="audit_phrase" type="password" maxlength="4096" autocomplete="off" required>
-                </label>
-                <button type="submit">Create record</button>
-              </form>
-              <p id="vault-result" class="result" hidden></p>
-
-              <div class="subpanel">
-                <div class="catalog-row">
-                  <label>Recovery record
-                    <select id="vault-record-select">
-                      <option value="">No records yet</option>
-                    </select>
-                  </label>
-                  <button id="vault-reload" class="secondary" type="button">Refresh</button>
-                </div>
-                <label>Delegate
-                  <select id="capsule-peer-select">
-                    <option value="">Enable recovery for a peer first</option>
-                  </select>
-                </label>
-                <div class="actions">
-                  <button id="vault-read" class="secondary" type="button">Read metadata</button>
-                  <button id="capsule-create" type="button">Create recovery token</button>
-                </div>
-                <label>Recovery token
-                  <textarea id="capsule-token-output" readonly placeholder="A recovery token appears here"></textarea>
-                </label>
-              </div>
-            </fieldset>
-
-            <form id="recover-form" class="form-stack">
-              <h3>Recover a record</h3>
-              <label>Recovery token
-                <textarea name="token" maxlength="4096" autocomplete="off" required></textarea>
-              </label>
-              <button type="submit">Recover record</button>
-            </form>
-            <p id="recover-result" class="result" hidden></p>
           </article>
         </section>
       </section>

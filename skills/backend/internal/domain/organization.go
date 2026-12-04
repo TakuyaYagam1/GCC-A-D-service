@@ -111,11 +111,6 @@ type Organization struct {
 	CreatedAt time.Time
 }
 
-type OrganizationDirectoryEntry struct {
-	ID   OrgID
-	Name OrganizationName
-}
-
 type Member struct {
 	UserID   UserID
 	Username Username

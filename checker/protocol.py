@@ -2,7 +2,6 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
 from enum import IntEnum
 
 FLAG = re.compile(r"[A-Z0-9]{31}=\Z")
@@ -18,7 +17,7 @@ TIMESTAMP = re.compile(
 )
 STATE_VERSION = 1
 MAX_STATE_BYTES = 4096
-PLACE_FIELDS = {1: "evidence_note", 2: "holder_message", 3: "audit_phrase"}
+PLACE_FIELDS = {1: "credential_id", 2: "portfolio_id"}
 PLACE_ARGS = frozenset(str(place) for place in PLACE_FIELDS)
 
 
@@ -77,24 +76,17 @@ class State:
     place: int
     username: str
     password: str
-    credential_id: str = ""
-    portfolio_id: str = ""
-    record_id: str = ""
-    owner_organization_id: str = ""
-    delegate_organization_id: str = ""
-    capsule: dict | None = None
-
-    @property
-    def object_id(self) -> str:
-        if self.place == 1:
-            return self.credential_id
-        if self.place == 2:
-            return self.portfolio_id
-        return self.record_id
+    object_id: str
 
     def encode(self) -> str:
         try:
-            data = self.as_dict()
+            data = {
+                "version": STATE_VERSION,
+                "place": self.place,
+                "username": self.username,
+                "password": self.password,
+                _object_field(self.place): self.object_id,
+            }
             _validate_state(data, self.place)
             raw = json.dumps(data, separators=(",", ":"), ensure_ascii=True)
             if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
@@ -107,31 +99,11 @@ class State:
             ) from exc
         return raw
 
-    def as_dict(self) -> dict:
-        data = {
-            "version": STATE_VERSION,
-            "place": self.place,
-            "username": self.username,
-            "password": self.password,
-        }
-        if self.place == 1:
-            data["credential_id"] = self.credential_id
-        elif self.place == 2:
-            data["portfolio_id"] = self.portfolio_id
-        elif self.place == 3:
-            data["record_id"] = self.record_id
-            data["owner_organization_id"] = self.owner_organization_id
-            data["delegate_organization_id"] = self.delegate_organization_id
-            data["capsule"] = self.capsule
-        return data
-
     @classmethod
     def decode(cls, raw: str, place: int) -> "State":
         try:
             if type(raw) is not str or len(raw) > MAX_STATE_BYTES:
                 raise ValueError("invalid state size")
-            if type(place) is not int or place not in PLACE_FIELDS:
-                raise ValueError("invalid requested place")
             if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
                 raise ValueError("state too large")
             data = json.loads(
@@ -148,33 +120,20 @@ class State:
                 "Checker state is invalid",
                 "State.decode - invalid retrieval data or place mismatch",
             ) from exc
-        if place == 1:
-            return cls(place, data["username"], data["password"], credential_id=data["credential_id"])
-        if place == 2:
-            return cls(place, data["username"], data["password"], portfolio_id=data["portfolio_id"])
-        return cls(
-            place,
-            data["username"],
-            data["password"],
-            record_id=data["record_id"],
-            owner_organization_id=data["owner_organization_id"],
-            delegate_organization_id=data["delegate_organization_id"],
-            capsule=data["capsule"],
-        )
+        return cls(place, data["username"], data["password"], data[PLACE_FIELDS[place]])
+
+
+def _object_field(place: int) -> str:
+    if type(place) is not int or place not in PLACE_FIELDS:
+        raise ValueError("invalid place")
+    return PLACE_FIELDS[place]
 
 
 def _validate_state(data: dict, requested_place: int) -> None:
     if type(data) is not dict:
         raise ValueError("state must be an object")
-    common = {"version", "place", "username", "password"}
-    place_fields = {
-        1: {"credential_id"},
-        2: {"portfolio_id"},
-        3: {"record_id", "owner_organization_id", "delegate_organization_id", "capsule"},
-    }
-    if type(requested_place) is not int or requested_place not in PLACE_FIELDS:
-        raise ValueError("invalid place")
-    if set(data) != common | place_fields[requested_place]:
+    field = _object_field(requested_place)
+    if set(data) != {"version", "place", "username", "password", field}:
         raise ValueError("invalid state fields")
     if type(data["version"]) is not int or data["version"] != STATE_VERSION:
         raise ValueError("unsupported state version")
@@ -191,52 +150,8 @@ def _validate_state(data: dict, requested_place: int) -> None:
         or any(ord(char) < 32 or ord(char) == 127 for char in password)
     ):
         raise ValueError("invalid password")
-    if requested_place == 1 and not _valid_uuid(data["credential_id"]):
-        raise ValueError("invalid credential ID")
-    if requested_place == 2 and not _valid_uuid(data["portfolio_id"]):
-        raise ValueError("invalid portfolio ID")
-    if requested_place == 3:
-        record_id = data["record_id"]
-        owner_id = data["owner_organization_id"]
-        delegate_id = data["delegate_organization_id"]
-        if not _valid_uuid(record_id) or not _valid_uuid(owner_id) or not _valid_uuid(delegate_id):
-            raise ValueError("invalid vault identifiers")
-        if owner_id == delegate_id:
-            raise ValueError("invalid recovery organizations")
-        capsule = data["capsule"]
-        capsule_fields = {
-            "record_id",
-            "organization_id",
-            "delegate_organization_id",
-            "schema_id",
-            "issued_at",
-            "expires_at",
-            "signature",
-        }
-        if type(capsule) is not dict or set(capsule) != capsule_fields:
-            raise ValueError("invalid capsule fields")
-        if (
-            not _valid_uuid(capsule["record_id"])
-            or not _valid_uuid(capsule["organization_id"])
-            or not _valid_uuid(capsule["delegate_organization_id"])
-            or not _valid_uuid(capsule["schema_id"])
-            or capsule["record_id"] != record_id
-            or capsule["organization_id"] != owner_id
-            or capsule["delegate_organization_id"] != delegate_id
-        ):
-            raise ValueError("invalid capsule identifiers")
-        issued = _parse_timestamp(capsule["issued_at"])
-        expires = _parse_timestamp(capsule["expires_at"])
-        if expires <= issued:
-            raise ValueError("invalid capsule lifetime")
-        signature = capsule["signature"]
-        if (
-            type(signature) is not str
-            or not 1 <= len(signature) <= 512
-            or any(ord(char) < 32 or ord(char) == 127 for char in signature)
-            or any(0xD800 <= ord(char) <= 0xDFFF for char in signature)
-        ):
-            raise ValueError("invalid capsule signature")
+    if not _valid_uuid(data[field]):
+        raise ValueError(f"invalid {field}")
 
 
 def _valid_uuid(value: object) -> bool:
@@ -246,15 +161,6 @@ def _valid_uuid(value: object) -> bool:
         return uuid.UUID(value).int != 0
     except ValueError:
         return False
-
-
-def _parse_timestamp(value: object) -> datetime:
-    if type(value) is not str or not TIMESTAMP.fullmatch(value):
-        raise ValueError("invalid timestamp")
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("timestamp has no timezone")
-    return parsed
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:

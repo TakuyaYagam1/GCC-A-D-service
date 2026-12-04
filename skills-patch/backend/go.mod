@@ -3,7 +3,6 @@ module github.com/TakuyaYagam1/skills
 go 1.27.4
 
 require (
-	github.com/cloudflare/circl v1.6.5
 	github.com/go-faster/errors v0.8.0
 	github.com/go-faster/jx v1.2.0
 	github.com/goforj/wire v1.3.1

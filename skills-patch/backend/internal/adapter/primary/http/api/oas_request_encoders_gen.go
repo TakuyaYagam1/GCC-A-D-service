@@ -28,20 +28,6 @@ func encodeAcceptInvitationRequest(
 	return nil
 }
 
-func encodeApprovePeerRequestRequest(
-	req *ApprovePeerRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreateInvitationRequest(
 	req *CreateInvitationRequest,
 	r *http.Request,
@@ -58,20 +44,6 @@ func encodeCreateInvitationRequest(
 
 func encodeCreateOrganizationRequest(
 	req *CreateOrganizationRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreatePeerRequestRequest(
-	req *CreatePeerRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -112,64 +84,8 @@ func encodeCreateQualificationSchemaRequest(
 	return nil
 }
 
-func encodeCreateRecoveryCapsuleRequest(
-	req *CreateRecoveryCapsuleRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateVaultRecordRequest(
-	req *CreateVaultRecordRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeExchangeEvidenceGrantRequest(
 	req *DisclosureBundle,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeImportFederationKeyRequest(
-	req *ImportFederationKeyRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeImportPeerRelationRequest(
-	req *ImportPeerRelationRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -219,20 +135,6 @@ func encodeIssueCredentialRequest(
 
 func encodeLoginUserRequest(
 	req *LoginRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRecoverVaultRecordRequest(
-	req *RecoverVaultRecordRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

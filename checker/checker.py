@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import json
 import re
 import secrets
 import sys
@@ -52,57 +51,11 @@ def run_put(client: Client, private: str, flag: str, place: int) -> State:
             holder,
             flag,
         )
-        state = State(1, holder.username, holder.password, credential_id=credential_id)
-    elif place == 2:
-        owner = _create_identity(client)
-        portfolio_id = _create_portfolio(client, owner.session, flag)
-        state = State(2, owner.username, owner.password, portfolio_id=portfolio_id)
+        state = State(1, holder.username, holder.password, credential_id)
     else:
         owner = _create_identity(client)
-        owner_organization_id = _create_organization(client, owner.session)
-        delegate = _create_identity(client)
-        delegate_organization_id = _create_organization(client, delegate.session)
-        _create_managed_key(client, owner.session, owner_organization_id)
-        _create_managed_key(client, delegate.session, delegate_organization_id)
-        request_id = _create_peer_request(
-            client,
-            owner.session,
-            owner_organization_id,
-            delegate_organization_id,
-        )
-        _approve_peer_request(client, owner.session, request_id, owner_organization_id, "pending")
-        _approve_peer_request(
-            client,
-            delegate.session,
-            request_id,
-            delegate_organization_id,
-            "approved",
-        )
-        client.request_no_content(
-            "POST",
-            f"/api/v1/organizations/{owner_organization_id}/federation-edges/{delegate_organization_id}/recovery",
-            204,
-            bearer=owner.session.access_token,
-        )
-        schema_id, _ = _create_qualification_schema(client, owner.session, owner_organization_id)
-        record_id = _create_vault_record(client, owner.session, owner_organization_id, schema_id, flag)
-        capsule = _create_recovery_capsule(
-            client,
-            owner.session,
-            record_id,
-            delegate_organization_id,
-            owner_organization_id,
-            schema_id,
-        )
-        state = State(
-            3,
-            delegate.username,
-            delegate.password,
-            record_id=record_id,
-            owner_organization_id=owner_organization_id,
-            delegate_organization_id=delegate_organization_id,
-            capsule=capsule,
-        )
+        portfolio_id = _create_portfolio(client, owner.session, flag)
+        state = State(2, owner.username, owner.password, portfolio_id)
     _read_flag(client, state, flag, False)
     return state
 
@@ -177,7 +130,7 @@ def run_check(client: Client) -> None:
         holder.user_id,
         "check-evidence",
     )
-    _read_flag(client, State(1, holder.username, holder.password, credential_id=credential_id), "check-evidence", False)
+    _read_flag(client, State(1, holder.username, holder.password, credential_id), "check-evidence", False)
 
     portfolio_id = _create_portfolio(client, refreshed, "check-private-message")
     archive, boundary = _portfolio_archive()
@@ -221,56 +174,11 @@ def run_check(client: Client) -> None:
     _shape(private, {"holder_message"}, stored=True)
     _same(_text(private, "holder_message", stored=True), "check-private-message", "portfolio message", True)
 
-    delegate = _create_identity(client)
-    delegate_organization_id = _create_organization(client, delegate.session)
-    _create_managed_key(client, refreshed, organization_id)
-    _create_managed_key(client, delegate.session, delegate_organization_id)
-    peer_request_id = _create_peer_request(
-        client,
-        refreshed,
-        organization_id,
-        delegate_organization_id,
-    )
-    _approve_peer_request(client, refreshed, peer_request_id, organization_id, "pending")
-    _approve_peer_request(
-        client,
-        delegate.session,
-        peer_request_id,
-        delegate_organization_id,
-        "approved",
-    )
-    client.request_no_content(
-        "POST",
-        f"/api/v1/organizations/{organization_id}/federation-edges/{delegate_organization_id}/recovery",
-        204,
-        bearer=refreshed.access_token,
-    )
-    record_id = _create_vault_record(client, refreshed, organization_id, schema_id, "check-audit-phrase")
-    capsule = _create_recovery_capsule(
-        client,
-        refreshed,
-        record_id,
-        delegate_organization_id,
-        organization_id,
-        schema_id,
-    )
-    recovered = client.request_json(
-        "POST",
-        f"/api/v1/vault-records/{record_id}/recover",
-        200,
-        {"capsule": capsule},
-        bearer=delegate.session.access_token,
-        stored=True,
-    )
-    _shape(recovered, {"record_id", "audit_phrase"}, stored=True)
-    _same(_uuid(recovered, "record_id", True), record_id, "recovered record", True)
-    _same(_text(recovered, "audit_phrase", True), "check-audit-phrase", "recovered phrase", True)
-
 
 def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
     session = client.login(state.username, state.password, stored=stored)
     if state.place == 1:
-        credential_id = state.credential_id
+        credential_id = state.object_id
         holder_proofs = []
         for name, expected in (("subject_id", session.user_id), ("evidence_policy", "holder")):
             data = client.request_json(
@@ -308,28 +216,15 @@ def _read_flag(client: Client, state: State, flag: str, stored: bool) -> None:
         _same(_uuid(evidence, "credential_id", stored), credential_id, "credential evidence", stored)
         _same(_text(evidence, "evidence_note", stored), flag, "credential evidence", stored)
         return
-    if state.place == 2:
-        private = client.request_json(
-            "GET",
-            f"/api/v1/portfolios/{state.portfolio_id}/private/recommendation",
-            200,
-            bearer=session.access_token,
-            stored=stored,
-        )
-        _shape(private, {"holder_message"}, stored=stored)
-        _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
-        return
-    recovered = client.request_json(
-        "POST",
-        f"/api/v1/vault-records/{state.record_id}/recover",
+    private = client.request_json(
+        "GET",
+        f"/api/v1/portfolios/{state.object_id}/private/recommendation",
         200,
-        {"capsule": state.capsule},
         bearer=session.access_token,
         stored=stored,
     )
-    _shape(recovered, {"record_id", "audit_phrase"}, stored=stored)
-    _same(_uuid(recovered, "record_id", stored), state.record_id, "recovered record", stored)
-    _same(_text(recovered, "audit_phrase", stored), flag, "recovered phrase", stored)
+    _shape(private, {"holder_message"}, stored=stored)
+    _same(_text(private, "holder_message", stored), flag, "portfolio message", stored)
 
 
 def _create_identity(client: Client) -> Identity:
@@ -521,150 +416,6 @@ def _portfolio_archive() -> tuple[bytes, str]:
         archive.addfile(entry, io.BytesIO(_PREVIEW_SAMPLE))
     boundary = "skills" + secrets.token_hex(12)
     return buffer.getvalue(), boundary
-
-
-def _create_managed_key(client: Client, session: Session, organization_id: str) -> None:
-    data = client.request_json(
-        "POST",
-        f"/api/v1/organizations/{organization_id}/federation-keys/managed",
-        201,
-        bearer=session.access_token,
-    )
-    _shape(data, {"organization_id", "key_id", "public_key", "algorithm", "created_at"})
-    _same(_uuid(data, "organization_id"), organization_id, "federation key")
-    _text(data, "key_id", maximum=128)
-    _text(data, "public_key", maximum=512)
-    _same(_text(data, "algorithm", maximum=32), "BLS12-381", "federation algorithm")
-    _timestamp(data, "created_at", near_now=True)
-
-
-def _create_peer_request(
-    client: Client,
-    session: Session,
-    organization_id: str,
-    peer_organization_id: str,
-) -> str:
-    data = client.request_json(
-        "POST",
-        f"/api/v1/organizations/{organization_id}/peer-requests",
-        201,
-        {"peer_organization_id": peer_organization_id},
-        bearer=session.access_token,
-    )
-    return _peer_request(data, organization_id, peer_organization_id, "pending")
-
-
-def _approve_peer_request(
-    client: Client,
-    session: Session,
-    request_id: str,
-    organization_id: str,
-    expected_status: str,
-) -> None:
-    data = client.request_json(
-        "POST",
-        f"/api/v1/peer-requests/{request_id}/approvals",
-        200,
-        {"organization_id": organization_id},
-        bearer=session.access_token,
-    )
-    if not isinstance(data, dict):
-        _invalid("peer approval")
-    peer_id = _uuid(data, "peer_organization_id")
-    owner_id = _uuid(data, "organization_id")
-    if organization_id not in {owner_id, peer_id}:
-        _invalid("peer approval organization")
-    _peer_request(data, owner_id, peer_id, expected_status, request_id)
-
-
-def _peer_request(
-    data: dict,
-    organization_id: str,
-    peer_organization_id: str,
-    expected_status: str,
-    expected_id: str | None = None,
-) -> str:
-    _shape(data, {"id", "organization_id", "peer_organization_id", "status", "created_at", "expires_at"})
-    request_id = _uuid(data, "id")
-    if expected_id is not None:
-        _same(request_id, expected_id, "peer request")
-    _same(_uuid(data, "organization_id"), organization_id, "peer request owner")
-    _same(_uuid(data, "peer_organization_id"), peer_organization_id, "peer request peer")
-    _same(_text(data, "status", maximum=16), expected_status, "peer request status")
-    created_at = _timestamp(data, "created_at")
-    expires_at = _timestamp(data, "expires_at")
-    if created_at > datetime.now(timezone.utc) or expires_at <= datetime.now(timezone.utc) or expires_at <= created_at:
-        _invalid("peer request timestamps")
-    return request_id
-
-
-def _create_vault_record(
-    client: Client,
-    session: Session,
-    organization_id: str,
-    schema_id: str,
-    audit_phrase: str,
-) -> str:
-    data = client.request_json(
-        "POST",
-        f"/api/v1/organizations/{organization_id}/vault-records",
-        201,
-        {"schema_id": schema_id, "audit_phrase": audit_phrase},
-        bearer=session.access_token,
-    )
-    _shape(data, {"id", "organization_id", "schema_id", "created_at"})
-    record_id = _uuid(data, "id")
-    _same(_uuid(data, "organization_id"), organization_id, "vault record")
-    _same(_uuid(data, "schema_id"), schema_id, "vault schema")
-    _timestamp(data, "created_at", near_now=True)
-    return record_id
-
-
-def _create_recovery_capsule(
-    client: Client,
-    session: Session,
-    record_id: str,
-    delegate_organization_id: str,
-    owner_organization_id: str,
-    schema_id: str,
-) -> dict:
-    data = client.request_json(
-        "POST",
-        f"/api/v1/vault-records/{record_id}/capsules",
-        201,
-        {"delegate_organization_id": delegate_organization_id},
-        bearer=session.access_token,
-    )
-    _shape(
-        data,
-        {
-            "record_id",
-            "organization_id",
-            "delegate_organization_id",
-            "schema_id",
-            "issued_at",
-            "expires_at",
-            "signature",
-        },
-    )
-    _same(_uuid(data, "record_id"), record_id, "recovery capsule")
-    _same(_uuid(data, "organization_id"), owner_organization_id, "recovery capsule owner")
-    _same(_uuid(data, "delegate_organization_id"), delegate_organization_id, "recovery capsule delegate")
-    _same(_uuid(data, "schema_id"), schema_id, "recovery capsule schema")
-    issued = _timestamp(data, "issued_at", near_now=True)
-    expires = _timestamp(data, "expires_at")
-    if expires <= datetime.now(timezone.utc) or expires <= issued:
-        _invalid("recovery capsule lifetime")
-    _text(data, "signature", maximum=512)
-    return {
-        "record_id": record_id,
-        "organization_id": owner_organization_id,
-        "delegate_organization_id": delegate_organization_id,
-        "schema_id": schema_id,
-        "issued_at": data["issued_at"],
-        "expires_at": data["expires_at"],
-        "signature": data["signature"],
-    }
 
 
 def _organization(data: dict, expected_name: str) -> None:

@@ -16,12 +16,6 @@ type OrganizationRepository interface {
 		*domain.OrgID,
 		int,
 	) ([]domain.Organization, bool, error)
-	Search(
-		context.Context,
-		domain.OrganizationName,
-		*domain.OrgID,
-		int,
-	) ([]domain.OrganizationDirectoryEntry, bool, error)
 	RoleFor(context.Context, domain.OrgID, domain.UserID) (domain.OrgRole, error)
 	ListMembers(
 		context.Context,

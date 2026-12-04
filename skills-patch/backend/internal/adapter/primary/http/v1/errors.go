@@ -68,10 +68,7 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		errors.Is(err, domain.ErrInvalidCredential), errors.Is(err, domain.ErrInvalidCredentialProof),
 		errors.Is(err, domain.ErrInvalidDisclosureBundle), errors.Is(err, domain.ErrInvalidPortfolioName),
 		errors.Is(err, domain.ErrInvalidHolderMessage), errors.Is(err, domain.ErrInvalidPortfolioPackage),
-		errors.Is(err, domain.ErrInvalidPortfolioSample), errors.Is(err, domain.ErrInvalidFederationKey),
-		errors.Is(err, domain.ErrInvalidFederationProof), errors.Is(err, domain.ErrInvalidPeerMessage),
-		errors.Is(err, domain.ErrInvalidPeerRequest), errors.Is(err, domain.ErrFederationKeyNotManaged),
-		errors.Is(err, domain.ErrInvalidVaultRecord), errors.Is(err, domain.ErrInvalidRecoveryCapsule):
+		errors.Is(err, domain.ErrInvalidPortfolioSample):
 		status = http.StatusBadRequest
 		code = "validation_error"
 		message = "request validation failed"
@@ -81,7 +78,7 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		status = http.StatusForbidden
 		code = "forbidden"
 		message = "permission denied"
-	case errors.Is(err, domain.ErrInvitationExpired), errors.Is(err, domain.ErrPeerRequestExpired):
+	case errors.Is(err, domain.ErrInvitationExpired):
 		status = http.StatusGone
 		code = "expired"
 		message = "resource has expired"
@@ -91,8 +88,7 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		message = "invitation has already been used"
 	case errors.Is(err, domain.ErrUsernameConflict), errors.Is(err, domain.ErrSessionConflict),
 		errors.Is(err, domain.ErrInvitationConflict), errors.Is(err, domain.ErrMembershipConflict),
-		errors.Is(err, domain.ErrOwnerRoleProtected), errors.Is(err, domain.ErrQualificationSchemaConflict),
-		errors.Is(err, domain.ErrFederationConflict):
+		errors.Is(err, domain.ErrOwnerRoleProtected), errors.Is(err, domain.ErrQualificationSchemaConflict):
 		status = http.StatusConflict
 		code = "conflict"
 		message = "request conflicts with existing state"
@@ -100,8 +96,6 @@ func newError(ctx context.Context, err error) (int, api.Error) {
 		errors.Is(err, domain.ErrMembershipNotFound), errors.Is(err, domain.ErrInvitationNotFound),
 		errors.Is(err, domain.ErrQualificationSchemaNotFound), errors.Is(err, domain.ErrCredentialNotFound),
 		errors.Is(err, domain.ErrClaimNotFound), errors.Is(err, domain.ErrPortfolioNotFound),
-		errors.Is(err, domain.ErrFederationKeyNotFound), errors.Is(err, domain.ErrPeerRequestNotFound),
-		errors.Is(err, domain.ErrFederationEdgeNotFound), errors.Is(err, domain.ErrVaultRecordNotFound),
 		errors.Is(err, errNotFound):
 		status = http.StatusNotFound
 		code = "not_found"

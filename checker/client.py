@@ -189,27 +189,6 @@ class Client:
         self.validate_content_type(response_headers)
         return self.parse_json(content), response_headers
 
-    def request_no_content(
-        self,
-        method: str,
-        path: str,
-        expected: int,
-        bearer: str | None = None,
-        stored: bool = False,
-    ) -> None:
-        body, request_headers = self._prepare_request(
-            method, path, expected, None, bearer, None, None, None, None, MAX_REQUEST_BODY
-        )
-        status, response_headers, content = self._exchange(
-            method, path, body, request_headers, expected, stored
-        )
-        self.validate_no_cookie(response_headers)
-        if response_headers.get_all("Content-Type", []) or content:
-            self._invalid_http("unexpected body for no-content response")
-        lengths = response_headers.get_all("Content-Length", [])
-        if lengths and (len(lengths) != 1 or lengths[0] != "0"):
-            self._invalid_http("invalid no-content response length")
-
     def _exchange(
         self,
         method: str,

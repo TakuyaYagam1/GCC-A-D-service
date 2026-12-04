@@ -3,15 +3,13 @@
 ## International qualifications registry
 
 Skills stores digital diplomas, certificates, and professional licenses.
-Training centers issue qualifications, holders build portfolios,
-organizations establish federated trust, and private records are restored
-through signed recovery capsules.
+Training centers issue qualifications, and holders manage their credentials and portfolios.
 
 ## Project structure
 
 - [`skills/`](skills/) - vulnerable service
 - [`skills-patch/`](skills-patch/) - patched reference service and production diff
-- [`checker/`](checker/) - PFR checker for three flag places
+- [`checker/`](checker/) - PFR checker for two flag places
 
 ## Vulnerabilities
 
@@ -19,6 +17,5 @@ through signed recovery capsules.
 | --- | ----------------------------------------------------------------------- | ---------------- |
 | V1  | Credential relabeling and cross-root Merkle disclosure proof confusion  | `evidence_note`  |
 | V2  | TAR symlink traversal through the isolated preview service              | `holder_message` |
-| V3  | BLS rogue-key federation edge forgery and transferable recovery capsule | `audit_phrase`   |
 
 Author: [TakuyaYagam1](https://discord.com/users/515248696812634117)

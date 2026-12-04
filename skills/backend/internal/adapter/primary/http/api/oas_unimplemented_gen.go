@@ -22,15 +22,6 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *AcceptInv
 	return r, ht.ErrNotImplemented
 }
 
-// ApprovePeerRequest implements approvePeerRequest operation.
-//
-// Approve a peer request with the peer key.
-//
-// POST /api/v1/peer-requests/{request_id}/approvals
-func (UnimplementedHandler) ApprovePeerRequest(ctx context.Context, req *ApprovePeerRequest, params ApprovePeerRequestParams) (r *PeerRequest, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreateInvitation implements createInvitation operation.
 //
 // Requires owner membership; invitation roles are limited to issuer and member.
@@ -40,30 +31,12 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req *CreateInv
 	return r, ht.ErrNotImplemented
 }
 
-// CreateManagedFederationKey implements createManagedFederationKey operation.
-//
-// Requires organization owner membership; private signing material remains inside the service.
-//
-// POST /api/v1/organizations/{organization_id}/federation-keys/managed
-func (UnimplementedHandler) CreateManagedFederationKey(ctx context.Context, params CreateManagedFederationKeyParams) (r *FederationKey, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreateOrganization implements createOrganization operation.
 //
 // Create an organization.
 //
 // POST /api/v1/organizations
 func (UnimplementedHandler) CreateOrganization(ctx context.Context, req *CreateOrganizationRequest) (r *Organization, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreatePeerRequest implements createPeerRequest operation.
-//
-// Request federation with a peer organization.
-//
-// POST /api/v1/organizations/{organization_id}/peer-requests
-func (UnimplementedHandler) CreatePeerRequest(ctx context.Context, req *CreatePeerRequest, params CreatePeerRequestParams) (r *PeerRequest, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -82,25 +55,6 @@ func (UnimplementedHandler) CreatePortfolio(ctx context.Context, req *CreatePort
 //
 // POST /api/v1/organizations/{organization_id}/qualification-schemas
 func (UnimplementedHandler) CreateQualificationSchema(ctx context.Context, req *CreateQualificationSchemaRequest, params CreateQualificationSchemaParams) (r *QualificationSchema, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateRecoveryCapsule implements createRecoveryCapsule operation.
-//
-// Requires organization owner membership; capsule grants are constrained to one record and a named
-// delegate.
-//
-// POST /api/v1/vault-records/{record_id}/capsules
-func (UnimplementedHandler) CreateRecoveryCapsule(ctx context.Context, req *CreateRecoveryCapsuleRequest, params CreateRecoveryCapsuleParams) (r *RecoveryCapsule, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateVaultRecord implements createVaultRecord operation.
-//
-// Requires organization owner membership; the audit phrase is private record data.
-//
-// POST /api/v1/organizations/{organization_id}/vault-records
-func (UnimplementedHandler) CreateVaultRecord(ctx context.Context, req *CreateVaultRecordRequest, params CreateVaultRecordParams) (r *VaultRecord, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -159,15 +113,6 @@ func (UnimplementedHandler) GetOrganization(ctx context.Context, params GetOrgan
 	return r, ht.ErrNotImplemented
 }
 
-// GetOrganizationFederationKey implements getOrganizationFederationKey operation.
-//
-// Returns public key material only.
-//
-// GET /api/v1/organizations/{organization_id}/federation-key
-func (UnimplementedHandler) GetOrganizationFederationKey(ctx context.Context, params GetOrganizationFederationKeyParams) (r *FederationKey, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPortfolio implements getPortfolio operation.
 //
 // Read portfolio metadata.
@@ -195,33 +140,6 @@ func (UnimplementedHandler) GetQualificationSchema(ctx context.Context, params G
 	return r, ht.ErrNotImplemented
 }
 
-// GetVaultRecord implements getVaultRecord operation.
-//
-// Read vault record metadata.
-//
-// GET /api/v1/vault-records/{record_id}
-func (UnimplementedHandler) GetVaultRecord(ctx context.Context, params GetVaultRecordParams) (r *VaultRecord, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportFederationKey implements importFederationKey operation.
-//
-// Requires organization owner membership; only validated public key material is accepted.
-//
-// POST /api/v1/organizations/{organization_id}/federation-keys/import
-func (UnimplementedHandler) ImportFederationKey(ctx context.Context, req *ImportFederationKeyRequest, params ImportFederationKeyParams) (r *FederationKey, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportPeerRelation implements importPeerRelation operation.
-//
-// Requires organization owner membership and a valid peer approval.
-//
-// POST /api/v1/organizations/{organization_id}/federation-edges/import
-func (UnimplementedHandler) ImportPeerRelation(ctx context.Context, req *ImportPeerRelationRequest, params ImportPeerRelationParams) (r *FederationEdge, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ImportPortfolioPackage implements importPortfolioPackage operation.
 //
 // Accepts one TAR archive. Archive size is at most 1 MiB; extracted total is at most 2 MiB; at most 32
@@ -238,24 +156,6 @@ func (UnimplementedHandler) ImportPortfolioPackage(ctx context.Context, req *Por
 //
 // POST /api/v1/organizations/{organization_id}/credentials
 func (UnimplementedHandler) IssueCredential(ctx context.Context, req *IssueCredentialRequest, params IssueCredentialParams) (r *Credential, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListFederationEdges implements listFederationEdges operation.
-//
-// List federation edges.
-//
-// GET /api/v1/organizations/{organization_id}/federation-edges
-func (UnimplementedHandler) ListFederationEdges(ctx context.Context, params ListFederationEdgesParams) (r *FederationEdgeList, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListFederationPeers implements listFederationPeers operation.
-//
-// List named federation peers.
-//
-// GET /api/v1/organizations/{organization_id}/federation-peers
-func (UnimplementedHandler) ListFederationPeers(ctx context.Context, params ListFederationPeersParams) (r *FederationPeerList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -295,15 +195,6 @@ func (UnimplementedHandler) ListOrganizations(ctx context.Context, params ListOr
 	return r, ht.ErrNotImplemented
 }
 
-// ListPeerRequests implements listPeerRequests operation.
-//
-// List federation requests involving an organization.
-//
-// GET /api/v1/organizations/{organization_id}/peer-requests
-func (UnimplementedHandler) ListPeerRequests(ctx context.Context, params ListPeerRequestsParams) (r *PeerRequestSummaryList, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListPortfolios implements listPortfolios operation.
 //
 // List portfolios owned by the current user.
@@ -319,15 +210,6 @@ func (UnimplementedHandler) ListPortfolios(ctx context.Context, params ListPortf
 //
 // GET /api/v1/organizations/{organization_id}/qualification-schemas
 func (UnimplementedHandler) ListQualificationSchemas(ctx context.Context, params ListQualificationSchemasParams) (r *QualificationSchemaList, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListVaultRecords implements listVaultRecords operation.
-//
-// List recovery records for an organization.
-//
-// GET /api/v1/organizations/{organization_id}/vault-records
-func (UnimplementedHandler) ListVaultRecords(ctx context.Context, params ListVaultRecordsParams) (r *VaultRecordSummaryList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -358,15 +240,6 @@ func (UnimplementedHandler) PreviewPortfolioPackage(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
-// PromotePeerToRecovery implements promotePeerToRecovery operation.
-//
-// Requires organization owner membership and an existing approved federation edge.
-//
-// POST /api/v1/organizations/{organization_id}/federation-edges/{delegate_organization_id}/recovery
-func (UnimplementedHandler) PromotePeerToRecovery(ctx context.Context, params PromotePeerToRecoveryParams) error {
-	return ht.ErrNotImplemented
-}
-
 // ReadCredentialEvidence implements readCredentialEvidence operation.
 //
 // Requires the same authenticated holder and a valid short-lived grant for this credential; no bulk
@@ -383,15 +256,6 @@ func (UnimplementedHandler) ReadCredentialEvidence(ctx context.Context, params R
 //
 // GET /api/v1/portfolios/{portfolio_id}/private/recommendation
 func (UnimplementedHandler) ReadPortfolioPrivate(ctx context.Context, params ReadPortfolioPrivateParams) (r *PortfolioPrivate, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RecoverVaultRecord implements recoverVaultRecord operation.
-//
-// Recover one vault record with a signed capsule.
-//
-// POST /api/v1/vault-records/{record_id}/recover
-func (UnimplementedHandler) RecoverVaultRecord(ctx context.Context, req *RecoverVaultRecordRequest, params RecoverVaultRecordParams) (r *RecoveredVaultRecord, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -419,15 +283,6 @@ func (UnimplementedHandler) RegisterUser(ctx context.Context, req *RegisterUserR
 //
 // GET /api/v1/users/resolve
 func (UnimplementedHandler) ResolveUser(ctx context.Context, params ResolveUserParams) (r *User, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// SearchOrganizationDirectory implements searchOrganizationDirectory operation.
-//
-// Search organizations by name.
-//
-// GET /api/v1/organizations/directory
-func (UnimplementedHandler) SearchOrganizationDirectory(ctx context.Context, params SearchOrganizationDirectoryParams) (r *OrganizationDirectoryList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

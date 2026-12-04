@@ -12,7 +12,6 @@ import (
 	"github.com/TakuyaYagam1/skills/config"
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/middleware"
 	"github.com/TakuyaYagam1/skills/internal/adapter/primary/http/v1"
-	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/bls"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/filesystem"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/password"
 	"github.com/TakuyaYagam1/skills/internal/adapter/secondary/postgres"
@@ -58,18 +57,13 @@ func Build(configConfig config.Config) (*App, error) {
 		return nil, err
 	}
 	portfolio := usecase.NewPortfolio(portfolioStore, store)
-	federationStore := postgres.NewFederationStore(pool)
-	adapter := bls.New()
-	federation := usecase.NewFederation(organizationStore, federationStore, adapter, clock, reader)
-	vaultStore := postgres.NewVaultStore(pool)
-	vault := usecase.NewVault(vaultStore, vaultStore, credentialStore, organizationStore, federation, clock)
-	handler := provideHandler(configConfig, auth, organization, credential, portfolio, federation, vault)
+	handler := provideHandler(configConfig, auth, organization, credential, portfolio)
 	securityHandler := provideSecurity(auth)
 	httpHandler, err := v1.NewServer(handler, securityHandler)
 	if err != nil {
 		return nil, err
 	}
-	v := provideInitializer(auth, credential, vault)
+	v := provideInitializer(auth, credential)
 	app, err := NewApp(configConfig, pool, httpHandler, v)
 	if err != nil {
 		return nil, err
@@ -80,13 +74,13 @@ func Build(configConfig config.Config) (*App, error) {
 // wire.go:
 
 var appSet = wire.NewSet(
-	NewPool, postgres.NewUserStore, postgres.NewSessionStore, postgres.NewOrganizationStore, postgres.NewCredentialStore, postgres.NewPortfolioStore, postgres.NewFederationStore, postgres.NewVaultStore, password.New, bls.New, provideClock,
+	NewPool, postgres.NewUserStore, postgres.NewSessionStore, postgres.NewOrganizationStore, postgres.NewCredentialStore, postgres.NewPortfolioStore, password.New, provideClock,
 	provideTokens,
 	provideAuth,
 	provideOrganization, usecase.NewCredential, providePreviewClient,
-	providePortfolioFiles, usecase.NewPortfolio, usecase.NewFederation, usecase.NewVault, provideHandler,
+	providePortfolioFiles, usecase.NewPortfolio, provideHandler,
 	provideSecurity, v1.NewServer, provideInitializer,
-	NewApp, wire.Bind(new(outbound.UserRepository), new(*postgres.UserStore)), wire.Bind(new(outbound.SessionStore), new(*postgres.SessionStore)), wire.Bind(new(outbound.AccessKeyStore), new(*postgres.SessionStore)), wire.Bind(new(outbound.OrganizationRepository), new(*postgres.OrganizationStore)), wire.Bind(new(outbound.InvitationStore), new(*postgres.OrganizationStore)), wire.Bind(new(outbound.CredentialRepository), new(*postgres.CredentialStore)), wire.Bind(new(outbound.CredentialSigningKeyStore), new(*postgres.CredentialStore)), wire.Bind(new(outbound.EvidenceGrantStore), new(*postgres.CredentialStore)), wire.Bind(new(outbound.PortfolioRepository), new(*postgres.PortfolioStore)), wire.Bind(new(outbound.PortfolioFiles), new(*filesystem.Store)), wire.Bind(new(outbound.FederationRepository), new(*postgres.FederationStore)), wire.Bind(new(outbound.BLS), new(*bls.Adapter)), wire.Bind(new(outbound.VaultRepository), new(*postgres.VaultStore)), wire.Bind(new(outbound.CapsuleAuthorityKeyStore), new(*postgres.VaultStore)), wire.Bind(new(outbound.PasswordHasher), new(*password.Hasher)),
+	NewApp, wire.Bind(new(outbound.UserRepository), new(*postgres.UserStore)), wire.Bind(new(outbound.SessionStore), new(*postgres.SessionStore)), wire.Bind(new(outbound.AccessKeyStore), new(*postgres.SessionStore)), wire.Bind(new(outbound.OrganizationRepository), new(*postgres.OrganizationStore)), wire.Bind(new(outbound.InvitationStore), new(*postgres.OrganizationStore)), wire.Bind(new(outbound.CredentialRepository), new(*postgres.CredentialStore)), wire.Bind(new(outbound.CredentialSigningKeyStore), new(*postgres.CredentialStore)), wire.Bind(new(outbound.EvidenceGrantStore), new(*postgres.CredentialStore)), wire.Bind(new(outbound.PortfolioRepository), new(*postgres.PortfolioStore)), wire.Bind(new(outbound.PortfolioFiles), new(*filesystem.Store)), wire.Bind(new(outbound.PasswordHasher), new(*password.Hasher)),
 )
 
 func provideClock() usecase.Clock {
@@ -132,14 +126,10 @@ func provideHandler(
 	organizations *usecase.Organization,
 	credential *usecase.Credential,
 	portfolio *usecase.Portfolio,
-	federation *usecase.Federation,
-	vault *usecase.Vault,
 ) *v1.Handler {
 	return v1.NewHandler(auth, organizations, v1.FeatureSet{
 		Credential: credential,
 		Portfolio:  portfolio,
-		Federation: federation,
-		Vault:      vault,
 	}, cfg.SessionCookieSecure)
 }
 
@@ -147,15 +137,12 @@ func provideSecurity(auth *usecase.Auth) *middleware.SecurityHandler {
 	return middleware.NewSecurityHandler(auth)
 }
 
-func provideInitializer(auth *usecase.Auth, credential *usecase.Credential, vault *usecase.Vault) func(context.Context) error {
+func provideInitializer(auth *usecase.Auth, credential *usecase.Credential) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if err := auth.Initialize(ctx); err != nil {
 			return err
 		}
-		if err := credential.Initialize(ctx); err != nil {
-			return err
-		}
-		return vault.Initialize(ctx)
+		return credential.Initialize(ctx)
 	}
 }
 

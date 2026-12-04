@@ -27,8 +27,6 @@ type Handler struct {
 type FeatureSet struct {
 	Credential *usecase.Credential
 	Portfolio  *usecase.Portfolio
-	Federation *usecase.Federation
-	Vault      *usecase.Vault
 }
 
 var _ api.Handler = (*Handler)(nil)

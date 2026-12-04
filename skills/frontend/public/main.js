@@ -3,6 +3,7 @@ import { clearSession, getAccessToken, refreshSession, request, saveSession } fr
 const element = (id) => document.getElementById(id);
 const field = (form, name) => String(form.get(name) ?? "").trim();
 const pathValue = (value) => encodeURIComponent(value);
+const viewNames = new Set(Array.from(document.querySelectorAll("[data-view]"), (view) => view.dataset.view));
 
 const state = {
   organizations: [],
@@ -13,9 +14,6 @@ const state = {
   issuedCredentials: [],
   heldCredentials: [],
   portfolios: [],
-  peerRequests: [],
-  peers: [],
-  vaultRecords: [],
 };
 
 const claimTemplate = [
@@ -80,8 +78,7 @@ function applyPermissions() {
 }
 
 function showView(name) {
-  const names = new Set(["organizations", "qualifications", "credentials", "portfolios", "federation", "recovery"]);
-  state.view = names.has(name) ? name : "organizations";
+  state.view = viewNames.has(name) ? name : "organizations";
   sessionStorage.setItem("skills.view", state.view);
   for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.dataset.view !== state.view;
   for (const button of document.querySelectorAll("[data-view-target]")) {
@@ -176,7 +173,7 @@ function renderMembers() {
 }
 
 function renderSchemas(preferred = "") {
-  for (const id of ["schema-select", "credential-schema", "vault-schema"]) {
+  for (const id of ["schema-select", "credential-schema"]) {
     renderOptions(id, state.schemas, (schema) => schema.name, "No qualifications yet", preferred);
   }
 }
@@ -205,38 +202,6 @@ function renderCredentials(preferred = "") {
 
 function renderPortfolios(preferred = "") {
   renderOptions("portfolio-select", state.portfolios, (portfolio) => portfolio.name, "No portfolios yet", preferred);
-}
-
-function renderFederation() {
-  const pending = state.peerRequests.filter((peerRequest) => peerRequest.status === "pending");
-  renderOptions(
-    "peer-request-select",
-    pending,
-    (peerRequest) => `${peerRequest.organization_name} → ${peerRequest.peer_organization_name}`,
-    "No pending requests",
-  );
-  renderOptions(
-    "federation-peer-select",
-    state.peers,
-    (peer) => `${peer.peer_organization_name}${peer.recovery_enabled ? " · recovery" : ""}`,
-    "No federation peers",
-  );
-  renderOptions(
-    "capsule-peer-select",
-    state.peers.filter((peer) => peer.recovery_enabled),
-    (peer) => peer.peer_organization_name,
-    "Enable recovery for a peer first",
-  );
-}
-
-function renderVaultRecords(preferred = "") {
-  renderOptions(
-    "vault-record-select",
-    state.vaultRecords,
-    (record) => `${record.schema_name} · ${new Date(record.created_at).toLocaleString()}`,
-    "No recovery records",
-    preferred,
-  );
 }
 
 async function loadOrganizations(preferred = state.selectedOrganization) {
@@ -292,52 +257,15 @@ async function loadPortfolios(preferred = "") {
   renderPortfolios(preferred);
 }
 
-async function loadFederation() {
-  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
-  if (!state.selectedOrganization || role !== "owner") {
-    state.peerRequests = [];
-    state.peers = [];
-    renderFederation();
-    return;
-  }
-  const base = `/api/v1/organizations/${pathValue(state.selectedOrganization)}`;
-  const [requests, peers] = await Promise.all([
-    request(`${base}/peer-requests?limit=100`),
-    request(`${base}/federation-peers?limit=100`),
-  ]);
-  state.peerRequests = requests.items;
-  state.peers = peers.items.map((peer) => ({ ...peer, id: peer.peer_organization_id }));
-  renderFederation();
-}
-
-async function loadVaultRecords(preferred = "") {
-  const role = state.organizations.find((item) => item.id === state.selectedOrganization)?.role;
-  if (!state.selectedOrganization || role !== "owner") {
-    state.vaultRecords = [];
-    renderVaultRecords();
-    return;
-  }
-  const response = await request(
-    `/api/v1/organizations/${pathValue(state.selectedOrganization)}/vault-records?limit=100`,
-  );
-  state.vaultRecords = response.items;
-  renderVaultRecords(preferred);
-}
-
 async function loadOrganizationData() {
   applyPermissions();
   if (!state.selectedOrganization) {
     state.members = [];
     state.schemas = [];
     state.issuedCredentials = [];
-    state.peerRequests = [];
-    state.peers = [];
-    state.vaultRecords = [];
     renderMembers();
     renderSchemas();
     renderCredentials();
-    renderFederation();
-    renderVaultRecords();
     await Promise.all([loadCredentials(), loadPortfolios()]);
     return;
   }
@@ -346,31 +274,7 @@ async function loadOrganizationData() {
     loadSchemas(),
     loadCredentials(),
     loadPortfolios(),
-    loadFederation(),
-    loadVaultRecords(),
   ]);
-}
-
-function encodeRecoveryToken(capsule) {
-  const bytes = new TextEncoder().encode(JSON.stringify(capsule));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-function decodeRecoveryToken(token) {
-  if (!/^[A-Za-z0-9_-]+$/.test(token)) throw new Error("Enter a valid recovery token.");
-  const padded = token.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(token.length / 4) * 4, "=");
-  let capsule;
-  try {
-    const binary = atob(padded);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    capsule = JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    throw new Error("Enter a valid recovery token.");
-  }
-  if (!capsule?.record_id || !capsule?.signature) throw new Error("Enter a valid recovery token.");
-  return capsule;
 }
 
 async function enterWorkspace() {
@@ -389,7 +293,7 @@ element("auth-toggle").addEventListener("click", () => {
   authMode = authMode === "login" ? "register" : "login";
   element("auth-heading").textContent = authMode === "login" ? "Sign in" : "Create account";
   element("auth-help").textContent = authMode === "login"
-    ? "Use your account to manage credentials, portfolios, and recovery."
+    ? "Use your account to manage credentials and portfolios."
     : "Choose a username and a password of at least 12 characters.";
   element("auth-submit").textContent = authMode === "login" ? "Sign in" : "Register";
   element("auth-toggle").textContent = authMode === "login" ? "Create an account" : "I already have an account";
@@ -539,7 +443,7 @@ bindForm("credential-create-form", async (form, htmlForm) => {
         claims: {
           status: field(form, "status"),
           subject_kind: field(form, "subject_kind"),
-          evidence_policy: field(form, "evidence_policy"),
+          evidence_policy: "holder",
           evidence_note: field(form, "evidence_note"),
         },
       },
@@ -635,147 +539,6 @@ bindButton("portfolio-preview", async () => {
   const result = await request(`/api/v1/portfolios/${pathValue(portfolio.id)}/preview`, { method: "POST" });
   const values = Object.entries(result.sample || {}).map(([key, value]) => `${key}: ${String(value)}`).join("\n");
   showResult("portfolio-access-result", values || "The sample is empty.");
-});
-
-bindButton("key-create", async () => {
-  const key = await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-keys/managed`,
-    { method: "POST" },
-  );
-  showResult("peer-result", `Created federation key ${key.key_id}.`);
-});
-
-bindButton("key-read", async () => {
-  const key = await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-key`,
-    { auth: false },
-  );
-  showResult("peer-result", `${key.key_id}\n${key.public_key}`);
-});
-
-bindForm("peer-search-form", async (form) => {
-  const query = new URLSearchParams({ query: field(form, "query"), limit: "50" });
-  const response = await request(`/api/v1/organizations/directory?${query}`);
-  const organizations = response.items.filter((organization) => organization.id !== state.selectedOrganization);
-  renderOptions("peer-directory", organizations, (organization) => organization.name, "No matching organizations");
-  renderOptions("edge-import-peer", organizations, (organization) => organization.name, "No matching organizations");
-});
-
-bindForm("peer-create-form", async (form) => {
-  const peerRequest = await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/peer-requests`,
-    {
-      method: "POST",
-      body: { peer_organization_id: field(form, "peer_organization_id") },
-    },
-  );
-  await loadFederation();
-  showResult("peer-result", `Federation request created. It expires ${new Date(peerRequest.expires_at).toLocaleString()}.`);
-});
-
-bindButton("federation-reload", async () => {
-  await loadFederation();
-  setNotice("Federation refreshed.");
-});
-
-bindButton("peer-approve", async () => {
-  const peerRequest = selectedItem("peer-request-select", state.peerRequests, "Select a pending request.");
-  await request(`/api/v1/peer-requests/${pathValue(peerRequest.id)}/approvals`, {
-    method: "POST",
-    body: { organization_id: activeOrganization().id },
-  });
-  await loadFederation();
-  setNotice("Federation request approved.");
-});
-
-bindButton("peer-promote", async () => {
-  const peer = selectedItem("federation-peer-select", state.peers, "Select a federation peer.");
-  await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-edges/${pathValue(peer.id)}/recovery`,
-    { method: "POST" },
-  );
-  await loadFederation();
-  setNotice(`Recovery enabled for ${peer.peer_organization_name}.`);
-});
-
-bindForm("key-import-form", async (form) => {
-  const key = await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-keys/import`,
-    {
-      method: "POST",
-      body: {
-        key_id: field(form, "key_id"),
-        public_key: field(form, "public_key"),
-        proof_of_possession: field(form, "proof_of_possession"),
-      },
-    },
-  );
-  showResult("peer-result", `Imported federation key ${key.key_id}.`);
-});
-
-bindForm("edge-import-form", async (form) => {
-  await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/federation-edges/import`,
-    {
-      method: "POST",
-      body: {
-        peer_organization_id: field(form, "peer_organization_id"),
-        signature: field(form, "signature"),
-      },
-    },
-  );
-  await loadFederation();
-  setNotice("Peer relation imported.");
-});
-
-bindButton("vault-reload", async () => {
-  await loadVaultRecords();
-  setNotice("Recovery records refreshed.");
-});
-
-bindForm("vault-create-form", async (form, htmlForm) => {
-  const schema = selectedItem("vault-schema", state.schemas, "Select a qualification.");
-  const record = await request(
-    `/api/v1/organizations/${pathValue(activeOrganization().id)}/vault-records`,
-    {
-      method: "POST",
-      body: {
-        schema_id: schema.id,
-        audit_phrase: field(form, "audit_phrase"),
-      },
-    },
-  );
-  htmlForm.reset();
-  await loadVaultRecords(record.id);
-  showResult("vault-result", `Created a recovery record for ${schema.name}.`);
-});
-
-bindButton("vault-read", async () => {
-  const record = selectedItem("vault-record-select", state.vaultRecords, "Select a recovery record.");
-  await request(`/api/v1/vault-records/${pathValue(record.id)}`);
-  showResult("vault-result", `${record.schema_name}\nCreated ${new Date(record.created_at).toLocaleString()}`);
-});
-
-bindButton("capsule-create", async () => {
-  const record = selectedItem("vault-record-select", state.vaultRecords, "Select a recovery record.");
-  const peer = selectedItem("capsule-peer-select", state.peers, "Select a recovery delegate.");
-  const capsule = await request(`/api/v1/vault-records/${pathValue(record.id)}/capsules`, {
-    method: "POST",
-    body: { delegate_organization_id: peer.id },
-  });
-  const token = encodeRecoveryToken(capsule);
-  element("capsule-token-output").value = token;
-  element("recover-form").elements.token.value = token;
-  setNotice("Recovery token created. Transfer it to the delegate.");
-});
-
-bindForm("recover-form", async (form) => {
-  const capsule = decodeRecoveryToken(field(form, "token"));
-  const recovered = await request(`/api/v1/vault-records/${pathValue(capsule.record_id)}/recover`, {
-    method: "POST",
-    body: { capsule },
-  });
-  showResult("recover-result", recovered.audit_phrase);
 });
 
 (async function bootstrap() {
