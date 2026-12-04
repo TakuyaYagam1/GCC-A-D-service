@@ -10,11 +10,9 @@ import (
 	"github.com/ogen-go/ogen/conv"
 	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/uri"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 )
 
-func encodeAcceptInvitationResponse(response *OrganizationMembership, w http.ResponseWriter, span trace.Span) error {
+func encodeAcceptInvitationResponse(response *OrganizationMembership, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -27,7 +25,7 @@ func encodeAcceptInvitationResponse(response *OrganizationMembership, w http.Res
 	return nil
 }
 
-func encodeCreateInvitationResponse(response *Invitation, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateInvitationResponse(response *Invitation, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -40,7 +38,7 @@ func encodeCreateInvitationResponse(response *Invitation, w http.ResponseWriter,
 	return nil
 }
 
-func encodeCreateOrganizationResponse(response *Organization, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateOrganizationResponse(response *Organization, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -53,7 +51,7 @@ func encodeCreateOrganizationResponse(response *Organization, w http.ResponseWri
 	return nil
 }
 
-func encodeCreatePortfolioResponse(response *Portfolio, w http.ResponseWriter, span trace.Span) error {
+func encodeCreatePortfolioResponse(response *Portfolio, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -66,7 +64,7 @@ func encodeCreatePortfolioResponse(response *Portfolio, w http.ResponseWriter, s
 	return nil
 }
 
-func encodeCreateQualificationSchemaResponse(response *QualificationSchema, w http.ResponseWriter, span trace.Span) error {
+func encodeCreateQualificationSchemaResponse(response *QualificationSchema, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -79,7 +77,7 @@ func encodeCreateQualificationSchemaResponse(response *QualificationSchema, w ht
 	return nil
 }
 
-func encodeExchangeEvidenceGrantResponse(response *EvidenceGrant, w http.ResponseWriter, span trace.Span) error {
+func encodeExchangeEvidenceGrantResponse(response *EvidenceGrant, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -92,7 +90,7 @@ func encodeExchangeEvidenceGrantResponse(response *EvidenceGrant, w http.Respons
 	return nil
 }
 
-func encodeGetCredentialResponse(response *Credential, w http.ResponseWriter, span trace.Span) error {
+func encodeGetCredentialResponse(response *Credential, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -105,7 +103,7 @@ func encodeGetCredentialResponse(response *Credential, w http.ResponseWriter, sp
 	return nil
 }
 
-func encodeGetCurrentUserResponse(response *User, w http.ResponseWriter, span trace.Span) error {
+func encodeGetCurrentUserResponse(response *User, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -118,7 +116,7 @@ func encodeGetCurrentUserResponse(response *User, w http.ResponseWriter, span tr
 	return nil
 }
 
-func encodeGetHealthResponse(response *HealthResponse, w http.ResponseWriter, span trace.Span) error {
+func encodeGetHealthResponse(response *HealthResponse, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -131,7 +129,7 @@ func encodeGetHealthResponse(response *HealthResponse, w http.ResponseWriter, sp
 	return nil
 }
 
-func encodeGetHolderCredentialProofResponse(response *CredentialProof, w http.ResponseWriter, span trace.Span) error {
+func encodeGetHolderCredentialProofResponse(response *CredentialProof, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -144,7 +142,7 @@ func encodeGetHolderCredentialProofResponse(response *CredentialProof, w http.Re
 	return nil
 }
 
-func encodeGetOrganizationResponse(response *Organization, w http.ResponseWriter, span trace.Span) error {
+func encodeGetOrganizationResponse(response *Organization, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -157,7 +155,7 @@ func encodeGetOrganizationResponse(response *Organization, w http.ResponseWriter
 	return nil
 }
 
-func encodeGetPortfolioResponse(response *Portfolio, w http.ResponseWriter, span trace.Span) error {
+func encodeGetPortfolioResponse(response *Portfolio, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -170,7 +168,7 @@ func encodeGetPortfolioResponse(response *Portfolio, w http.ResponseWriter, span
 	return nil
 }
 
-func encodeGetPublicCredentialProofResponse(response *CredentialProof, w http.ResponseWriter, span trace.Span) error {
+func encodeGetPublicCredentialProofResponse(response *CredentialProof, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -183,7 +181,7 @@ func encodeGetPublicCredentialProofResponse(response *CredentialProof, w http.Re
 	return nil
 }
 
-func encodeGetQualificationSchemaResponse(response *QualificationSchema, w http.ResponseWriter, span trace.Span) error {
+func encodeGetQualificationSchemaResponse(response *QualificationSchema, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -196,7 +194,7 @@ func encodeGetQualificationSchemaResponse(response *QualificationSchema, w http.
 	return nil
 }
 
-func encodeImportPortfolioPackageResponse(response *PortfolioPackage, w http.ResponseWriter, span trace.Span) error {
+func encodeImportPortfolioPackageResponse(response *PortfolioPackage, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -209,7 +207,7 @@ func encodeImportPortfolioPackageResponse(response *PortfolioPackage, w http.Res
 	return nil
 }
 
-func encodeIssueCredentialResponse(response *Credential, w http.ResponseWriter, span trace.Span) error {
+func encodeIssueCredentialResponse(response *Credential, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -222,7 +220,7 @@ func encodeIssueCredentialResponse(response *Credential, w http.ResponseWriter, 
 	return nil
 }
 
-func encodeListHeldCredentialsResponse(response *CredentialSummaryList, w http.ResponseWriter, span trace.Span) error {
+func encodeListHeldCredentialsResponse(response *CredentialSummaryList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -235,7 +233,7 @@ func encodeListHeldCredentialsResponse(response *CredentialSummaryList, w http.R
 	return nil
 }
 
-func encodeListIssuedCredentialsResponse(response *CredentialSummaryList, w http.ResponseWriter, span trace.Span) error {
+func encodeListIssuedCredentialsResponse(response *CredentialSummaryList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -248,7 +246,7 @@ func encodeListIssuedCredentialsResponse(response *CredentialSummaryList, w http
 	return nil
 }
 
-func encodeListMembersResponse(response *MemberList, w http.ResponseWriter, span trace.Span) error {
+func encodeListMembersResponse(response *MemberList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -261,7 +259,7 @@ func encodeListMembersResponse(response *MemberList, w http.ResponseWriter, span
 	return nil
 }
 
-func encodeListOrganizationsResponse(response *OrganizationList, w http.ResponseWriter, span trace.Span) error {
+func encodeListOrganizationsResponse(response *OrganizationList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -274,7 +272,7 @@ func encodeListOrganizationsResponse(response *OrganizationList, w http.Response
 	return nil
 }
 
-func encodeListPortfoliosResponse(response *PortfolioList, w http.ResponseWriter, span trace.Span) error {
+func encodeListPortfoliosResponse(response *PortfolioList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -287,7 +285,7 @@ func encodeListPortfoliosResponse(response *PortfolioList, w http.ResponseWriter
 	return nil
 }
 
-func encodeListQualificationSchemasResponse(response *QualificationSchemaList, w http.ResponseWriter, span trace.Span) error {
+func encodeListQualificationSchemasResponse(response *QualificationSchemaList, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -300,7 +298,7 @@ func encodeListQualificationSchemasResponse(response *QualificationSchemaList, w
 	return nil
 }
 
-func encodeLoginUserResponse(response *SessionResponseHeaders, w http.ResponseWriter, span trace.Span) error {
+func encodeLoginUserResponse(response *SessionResponseHeaders, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
 	// Encoding response headers.
@@ -348,7 +346,7 @@ func encodeLoginUserResponse(response *SessionResponseHeaders, w http.ResponseWr
 	return nil
 }
 
-func encodeLogoutUserResponse(response *LogoutUserNoContent, w http.ResponseWriter, span trace.Span) error {
+func encodeLogoutUserResponse(response *LogoutUserNoContent, w http.ResponseWriter) error {
 	w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
 	// Encoding response headers.
 	{
@@ -389,7 +387,7 @@ func encodeLogoutUserResponse(response *LogoutUserNoContent, w http.ResponseWrit
 	return nil
 }
 
-func encodePreviewPortfolioPackageResponse(response *PortfolioPreview, w http.ResponseWriter, span trace.Span) error {
+func encodePreviewPortfolioPackageResponse(response *PortfolioPreview, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -402,7 +400,7 @@ func encodePreviewPortfolioPackageResponse(response *PortfolioPreview, w http.Re
 	return nil
 }
 
-func encodeReadCredentialEvidenceResponse(response *CredentialEvidence, w http.ResponseWriter, span trace.Span) error {
+func encodeReadCredentialEvidenceResponse(response *CredentialEvidence, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -415,7 +413,7 @@ func encodeReadCredentialEvidenceResponse(response *CredentialEvidence, w http.R
 	return nil
 }
 
-func encodeReadPortfolioPrivateResponse(response *PortfolioPrivate, w http.ResponseWriter, span trace.Span) error {
+func encodeReadPortfolioPrivateResponse(response *PortfolioPrivate, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -428,7 +426,7 @@ func encodeReadPortfolioPrivateResponse(response *PortfolioPrivate, w http.Respo
 	return nil
 }
 
-func encodeRefreshSessionResponse(response *SessionResponseHeaders, w http.ResponseWriter, span trace.Span) error {
+func encodeRefreshSessionResponse(response *SessionResponseHeaders, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Access-Control-Expose-Headers", "Set-Cookie")
 	// Encoding response headers.
@@ -476,7 +474,7 @@ func encodeRefreshSessionResponse(response *SessionResponseHeaders, w http.Respo
 	return nil
 }
 
-func encodeRegisterUserResponse(response *User, w http.ResponseWriter, span trace.Span) error {
+func encodeRegisterUserResponse(response *User, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
 
@@ -489,7 +487,7 @@ func encodeRegisterUserResponse(response *User, w http.ResponseWriter, span trac
 	return nil
 }
 
-func encodeResolveUserResponse(response *User, w http.ResponseWriter, span trace.Span) error {
+func encodeResolveUserResponse(response *User, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -502,7 +500,7 @@ func encodeResolveUserResponse(response *User, w http.ResponseWriter, span trace
 	return nil
 }
 
-func encodeUpdateMemberRoleResponse(response *Member, w http.ResponseWriter, span trace.Span) error {
+func encodeUpdateMemberRoleResponse(response *Member, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -515,7 +513,7 @@ func encodeUpdateMemberRoleResponse(response *Member, w http.ResponseWriter, spa
 	return nil
 }
 
-func encodeErrorResponse(response *ErrorStatusCode, w http.ResponseWriter, span trace.Span) error {
+func encodeErrorResponse(response *ErrorStatusCode, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	code := response.StatusCode
 	if code == 0 {
@@ -523,9 +521,6 @@ func encodeErrorResponse(response *ErrorStatusCode, w http.ResponseWriter, span 
 		code = http.StatusOK
 	}
 	w.WriteHeader(code)
-	if code >= http.StatusInternalServerError {
-		span.SetStatus(codes.Error, http.StatusText(code))
-	}
 
 	e := new(jx.Encoder)
 	response.Response.Encode(e)

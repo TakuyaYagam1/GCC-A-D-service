@@ -151,34 +151,3 @@ func (s *Server) securityRefreshCookie(ctx context.Context, operationName Operat
 	}
 	return rctx, true, err
 }
-
-// SecuritySource is provider of security values (tokens, passwords, etc.).
-type SecuritySource interface {
-	// AccessToken provides accessToken security value.
-	// Short-lived access JWT supplied only with Authorization: Bearer; it is never stored in a cookie.
-	AccessToken(ctx context.Context, operationName OperationName) (AccessToken, error)
-	// RefreshCookie provides refreshCookie security value.
-	// Opaque, rotating refresh token in an HttpOnly, SameSite=Strict cookie scoped to Path=/api/v1/auth;
-	// never an access JWT.
-	RefreshCookie(ctx context.Context, operationName OperationName) (RefreshCookie, error)
-}
-
-func (s *Client) securityAccessToken(ctx context.Context, operationName OperationName, req *http.Request) error {
-	t, err := s.sec.AccessToken(ctx, operationName)
-	if err != nil {
-		return errors.Wrap(err, "security source \"AccessToken\"")
-	}
-	req.Header.Set("Authorization", "Bearer "+t.Token)
-	return nil
-}
-func (s *Client) securityRefreshCookie(ctx context.Context, operationName OperationName, req *http.Request) error {
-	t, err := s.sec.RefreshCookie(ctx, operationName)
-	if err != nil {
-		return errors.Wrap(err, "security source \"RefreshCookie\"")
-	}
-	req.AddCookie(&http.Cookie{
-		Name:  "refresh_token",
-		Value: t.APIKey,
-	})
-	return nil
-}
